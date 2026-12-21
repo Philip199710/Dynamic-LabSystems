@@ -472,11 +472,29 @@ class Command(BaseCommand):
         self.seed_spec_limits(fuel_types, test_methods)
         instruments = self.seed_instruments()
         self.seed_samples(fuel_types, test_methods, users, instruments)
+        self.assign_demo_lab()
 
         self.stdout.write(self.style.SUCCESS("Demo data seeded."))
         self.stdout.write("Login with any of:")
         for username, password, *_ in DEMO_USERS:
             self.stdout.write(f"  {username} / {password}")
+
+    def assign_demo_lab(self):
+        """Put demo data and demo staff logins into the first lab (multi-lab setup)."""
+        from django.contrib.auth import get_user_model
+
+        from chat.models import Channel
+        from labs.models import Lab, LabMember
+
+        lab = Lab.objects.order_by("id").first()
+        if lab is None:
+            return
+        Sample.objects.filter(lab__isnull=True).update(lab=lab)
+        Instrument.objects.filter(lab__isnull=True).update(lab=lab)
+        Channel.objects.filter(lab__isnull=True).update(lab=lab)
+        for user in get_user_model().objects.filter(is_superuser=False, client_profile__isnull=True):
+            if not user.groups.filter(name="Dynamic Admin").exists():
+                LabMember.objects.get_or_create(user=user, defaults={"lab": lab})
 
     def seed_groups(self):
         for name in GROUP_PERMS:

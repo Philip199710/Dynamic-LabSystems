@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Dashboard · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+<link rel="stylesheet" href="{% static 'css/dashboard_b.css' %}">
+<div class="lx lxb">
+
+  <header class="lxb-bar">
+    <div class="lxb-id">
+      <span class="lxb-unit">{% if CURRENT_LAB %}{{ CURRENT_LAB.code }}{% else %}LAB{% endif %}</span>
+      <div>
+        <p class="lxb-eyebrow">Fuel &amp; petroleum analysis · {% if CURRENT_LAB %}{{ CURRENT_LAB.name }}{% endif %}</p>
+        <h1>{{ greeting }}{% if user.first_name %}, {{ user.first_name }}{% endif %}</h1>
+      </div>
+    </div>
+    <dl class="lxb-status">
+      <div><dt>System</dt><dd><i class="lxb-dot" aria-hidden="true"></i><span class="lxb-online">Online</span></dd></div>
+      <div><dt>Local time</dt><dd><span id="lx-clock" data-epoch="{{ now|date:'U' }}" data-tz-offset="{{ now|date:'Z' }}">{{ now|date:"H:i:s" }}</span></dd></div>
+      <div><dt>Date</dt><dd>{{ today|date:"Y-m-d" }}</dd></div>
+      <div><dt>Last sync</dt><dd id="lx-updated">{{ now|date:"H:i" }}</dd></div>
+    </dl>
+    <div class="lxb-actions">
+      <a href="{% url 'samples:create' %}" class="lxb-btn lxb-btn-main">+ Register sample</a>
+      <a href="{% url 'labtests:my_worklist' %}" class="lxb-btn">Worklist</a>
+    </div>
+  </header>
+
+  <div class="lxb-layout">
+    <!-- ======== Left rail: readouts, annunciator, telemetry ======== -->
+    <aside class="lxb-rail" aria-label="Lab readings">
+      <p class="lxb-rail-title">Primary readouts</p>
+      <a class="lx-readout lxb-lcd" href="{% url 'samples:list' %}">
+        <span class="lxb-lcd-label">Samples · month</span>
+        <span class="lxb-lcd-val"><span class="lx-val" data-key="this_month" data-value="{{ this_month }}">{{ this_month }}</span></span>
+        <span class="lxb-lcd-sub">{% if month_delta > 0 %}+{{ month_delta }}{% elif month_delta < 0 %}{{ month_delta }}{% else %}±0{% endif %} vs last month</span>
+      </a>
+      <a class="lx-readout lxb-lcd" href="{% url 'labtests:my_worklist' %}">
+        <span class="lxb-lcd-label">Open tests</span>
+        <span class="lxb-lcd-val"><span class="lx-val" data-key="open_tests" data-value="{{ open_tests_count }}">{{ open_tests_count }}</span></span>
+        <span class="lxb-lcd-sub {% if overdue_tests %}is-alarm{% endif %}"><span class="lx-val" data-key="overdue" data-value="{{ overdue_tests|length }}">{{ overdue_tests|length }}</span> overdue</span>
+      </a>
+      <a class="lx-readout lxb-lcd" href="{% url 'dashboard:analytics_index' %}">
+        <span class="lxb-lcd-label">QC pass rate · %</span>
+        <span class="lxb-lcd-val">{% if pass_rate is not None %}<span class="lx-val" data-key="pass_rate" data-value="{{ pass_rate }}" data-decimals="1">{{ pass_rate }}</span>{% else %}--.-{% endif %}</span>
+        <span class="lxb-lcd-sub">{{ pass_count }} pass · {{ fail_count }} fail</span>
+      </a>
+      <a class="lx-readout lxb-lcd" href="{% url 'samples:list' %}?status=COMPLETE">
+        <span class="lxb-lcd-label">Turnaround · days</span>
+        <span class="lxb-lcd-val">{% if avg_turnaround is not None %}<span class="lx-val" data-key="avg_turnaround" data-value="{{ avg_turnaround }}" data-decimals="1">{{ avg_turnaround }}</span>{% else %}--.-{% endif %}</span>
+        <span class="lxb-lcd-sub">{{ certs_month }} COA{{ certs_month|pluralize }} this month</span>
+      </a>
+
+      <p class="lxb-rail-title">Annunciator <span id="lx-attn-line">{% if attention_total %}<strong>{{ attention_total }} active</strong>{% else %}all clear{% endif %}</span></p>
+      <ul class="lxb-annun">
+        {% for a in attention %}
+        <li>
+          <a href="{{ a.href }}" class="lx-alert lxb-lamp sev-{{ a.tone }}{% if not a.count %} is-clear{% endif %}">
+            <span class="lx-alert-num" data-alert="{{ a.label }}">{{ a.count }}</span>
+            <span class="lxb-lamp-text">{{ a.label }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+
+      <p class="lxb-rail-title">Telemetry</p>
+      <dl class="lxb-tele">
+        {% for t in telemetry %}<div><dt>{{ t.k }}</dt><dd>{{ t.v }} <small>{{ t.u }}</small></dd></div>{% endfor %}
+      </dl>
+    </aside>
+
+    <!-- ======== Main: charts ======== -->
+    <main class="lxb-main">
+
+      <section class="lxb-card lxb-strip">
+        <header class="lxb-head">
+          <div><p class="lxb-tag">Fig. 1 · Strip chart</p><h2>Sample intake</h2></div>
+          <dl class="lx-stats lxb-stats" id="lx-intake-stats">
+            <div><dt>Total</dt><dd data-stat="total">{{ intake_total }}</dd></div>
+            <div><dt>Avg/day</dt><dd data-stat="avg">–</dd></div>
+            <div><dt>Peak</dt><dd data-stat="peak">{{ intake_peak }}</dd></div>
+            <div><dt>Today</dt><dd data-stat="today">{{ intake.29.n }}</dd></div>
+          </dl>
+          <div class="lx-seg lxb-seg" role="group" aria-label="Time range">
+            <button type="button" data-range="7">7D</button>
+            <button type="button" data-range="30" aria-pressed="true">30D</button>
+            <button type="button" data-range="90">90D</button>
+          </div>
+        </header>
+        {% if intake_total %}
+        <div class="lx-plot lxb-paper">
+          <div class="lx-yaxis" id="lx-yaxis" aria-hidden="true">{% for t in y_ticks %}<span>{{ t }}</span>{% endfor %}</div>
+          <div class="lx-bars" id="lx-bars" role="img" aria-label="Samples received per day, {{ intake_total }} in total">
+            {% for d in intake %}<div class="lx-bar{% if forloop.last %} is-today{% endif %}"><span style="height: {% if d.n %}{{ d.pct }}%{% else %}1px{% endif %}"></span></div>{% endfor %}
+          </div>
+        </div>
+        <div class="lx-xaxis" id="lx-xaxis"><span>{{ intake.0.day|date:"j M" }}</span><span>{{ intake.14.day|date:"j M" }}</span><span>Today</span></div>
+        <p class="lxb-caption">Bars: samples received per day. Line: 7-day moving average. Red: today.</p>
+        {% else %}
+        <p class="lx-empty">No samples received in the last 30 days.</p>
+        {% endif %}
+      </section>
+
+      <section class="lxb-card">
+        <header class="lxb-head"><div><p class="lxb-tag">Fig. 2 · Process flow</p><h2>Sample pipeline</h2></div></header>
+        <ol class="lxb-flow">
+          {% for p in pipeline %}
+          <li>
+            <a href="{% url 'samples:list' %}?status={{ p.key }}" class="lxb-stage stage-{{ p.key|lower }}" data-tip="{{ p.label }}: {{ p.count }} sample{{ p.count|pluralize }} ({{ p.pct }}% of active)">
+              <span class="lxb-stage-n">{{ forloop.counter|stringformat:"02d" }}</span>
+              <strong>{{ p.count }}</strong>
+              <span class="lxb-stage-label">{{ p.label }}</span>
+              <span class="lxb-stage-gauge"><span style="width: {{ p.pct }}%"></span></span>
+              <span class="lxb-stage-pct">{{ p.pct }}%</span>
+            </a>
+          </li>
+          {% endfor %}
+        </ol>
+      </section>
+
+      <div class="lxb-two">
+        <section class="lxb-card">
+          <header class="lxb-head">
+            <div><p class="lxb-tag">Fig. 3 · SPC</p><h2>Weekly pass rate</h2></div>
+            {% if qc %}<span class="lxb-flag {% if qc.signals %}is-alarm{% endif %}">{% if qc.signals %}{{ qc.signals }} signal{{ qc.signals|pluralize }}{% else %}In control{% endif %}</span>{% endif %}
+          </header>
+          {% if qc %}
+          <div class="lx-spc lxb-spc">
+            <svg viewBox="0 0 {{ qc.w }} {{ qc.h }}" role="img" aria-label="Weekly pass rate control chart, centre line {{ qc.center }} percent">
+              {% for g in qc.grid %}<line class="g" x1="{{ qc.left }}" x2="{{ qc.right }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text class="ax" x="{{ qc.left|add:'-6' }}" y="{{ g.y }}" dy="3" text-anchor="end">{{ g.v }}</text>{% endfor %}
+              <polygon class="band" points="{{ qc.band }}"/>
+              <polyline class="ucl" points="{{ qc.ucl }}"/>
+              <polyline class="lcl" points="{{ qc.lcl }}"/>
+              <line class="center" x1="{{ qc.left }}" x2="{{ qc.right }}" y1="{{ qc.center_y }}" y2="{{ qc.center_y }}"/>
+              <polyline class="trace" points="{{ qc.line }}" pathLength="1"/>
+              {% for w in qc.weeks %}
+              <text class="ax" x="{{ w.x }}" y="{{ qc.h|add:'-8' }}" text-anchor="middle">{{ w.label }}</text>
+              {% if w.n %}<circle class="pt{% if w.out %} out{% endif %}" cx="{{ w.x }}" cy="{{ w.y }}" r="{% if w.out %}5.5{% else %}4{% endif %}" tabindex="0" data-tip="Week of {{ w.label }}: {{ w.p }}% pass ({{ w.pass }} of {{ w.n }}) · limits {{ w.lcl }}–{{ w.ucl }}%{% if w.out %} · outside control limits{% endif %}"/>{% endif %}
+              {% endfor %}
+            </svg>
+          </div>
+          <p class="lxb-caption">Centre line {{ qc.center }}% · shaded band = ±3σ control limits · n = {{ qc.n }} judged results.</p>
+          {% else %}
+          <p class="lx-empty">Control chart appears once results with spec limits are entered.</p>
+          {% endif %}
+        </section>
+
+        <section class="lxb-card">
+          <header class="lxb-head"><div><p class="lxb-tag">Table 1 · Methods</p><h2>Results by test method</h2></div></header>
+          {% if methods_qc %}
+          <table class="lxb-dtable">
+            <colgroup><col><col class="c-n"><col class="c-n"><col class="c-d"><col class="c-n"></colgroup>
+            <thead><tr><th>Method</th><th class="num">Pass</th><th class="num">Fail</th><th>Split</th><th class="num">Fail %</th></tr></thead>
+            <tbody>
+            {% for m in methods_qc %}
+            <tr tabindex="0" data-tip="{{ m.name }}: {{ m.pass }} in spec · {{ m.fail }} out of spec · {{ m.none }} no spec">
+              <td class="name"><strong>{{ m.name }}</strong><small>{{ m.std }}</small></td>
+              <td class="num">{{ m.pass }}</td>
+              <td class="num {% if m.fail %}is-alarm{% endif %}">{{ m.fail }}</td>
+              <td><span class="lx-stack"><span class="s-pass" style="width: {{ m.w_pass }}%"></span><span class="s-fail" style="width: {{ m.w_fail }}%"></span><span class="s-none" style="width: {{ m.w_none }}%"></span></span></td>
+              <td class="num {% if m.fail %}is-alarm{% endif %}">{% if m.fail_rate is not None %}{{ m.fail_rate }}{% else %}–{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <p class="lx-empty">No results entered yet.</p>
+          {% endif %}
+        </section>
+      </div>
+
+      <div class="lxb-two lxb-two-even">
+        <section class="lxb-card">
+          <header class="lxb-head"><div><p class="lxb-tag">Fig. 4 · Histogram</p><h2>Turnaround time</h2></div><span class="lxb-flag">n = {{ tat.n }}</span></header>
+          {% if tat.n %}
+          <div class="lx-hist lxb-hist" role="img" aria-label="Turnaround distribution, median {{ tat.median }} days">
+            {% for b in tat.bins %}<div class="lx-hcol" tabindex="0" data-tip="{{ b.label }} days: {{ b.n }} sample{{ b.n|pluralize }}"><span class="v">{{ b.n }}</span><span class="b" style="height: {% if b.n %}{{ b.pct }}%{% else %}1px{% endif %}"></span><span class="l">{{ b.label }}</span></div>{% endfor %}
+          </div>
+          <p class="lxb-caption lxb-caption-gap">Days from receipt to completion · median {{ tat.median }} d · P90 {{ tat.p90 }} d · range {{ tat.fastest }}–{{ tat.slowest }} d.</p>
+          {% else %}
+          <p class="lx-empty">No completed samples yet.</p>
+          {% endif %}
+        </section>
+
+        <section class="lxb-card">
+          <header class="lxb-head"><div><p class="lxb-tag">Fig. 5 · Activity</p><h2>Bench activity, 12 weeks</h2></div><span class="lxb-flag">{{ heat_total }} entries</span></header>
+          <div class="lx-heat-wrap lxb-heat">
+            <div class="lx-heat-days" aria-hidden="true">{% for d in weekday_labels %}<span>{{ d }}</span>{% endfor %}</div>
+            <div class="lx-heat" role="img" aria-label="Results entered per day over 12 weeks, {{ heat_total }} in total">
+              {% for c in heat_cols %}<div class="lx-heat-col">{% for d in c.days %}<span class="h{{ d.level }}{% if d.future %} is-future{% endif %}"{% if not d.future %} data-tip="{{ d.d|date:'D j M' }}: {{ d.n }} result{{ d.n|pluralize }}"{% endif %}></span>{% endfor %}<em>{{ c.label }}</em></div>{% endfor %}
+            </div>
+          </div>
+          <p class="lxb-caption">{% if heat_busiest %}Peak {{ heat_busiest.0|date:"D j M" }}, {{ heat_busiest.1 }} results.{% endif %} Darker = more results entered.</p>
+        </section>
+      </div>
+
+      <div class="lxb-two">
+        <section class="lxb-card">
+          <header class="lxb-head">
+            <div><p class="lxb-tag">Table 2 · Equipment register</p><h2>Instrument calibration</h2></div>
+            <div class="lx-seg lxb-seg" role="group" aria-label="Filter instruments">
+              <button type="button" data-inst="all" aria-pressed="true">All</button>
+              <button type="button" data-inst="attention">Action</button>
+            </div>
+          </header>
+          <ul class="lx-rack lxb-reg">
+            {% for i in instruments %}
+            <li data-cal="{{ i.cal_state }}">
+              <a href="{% url 'catalog:instrument_detail' i.pk %}" class="cal-{{ i.cal_state }}">
+                <i class="lx-led {% if i.cal_state == 'overdue' %}alarm{% elif i.cal_state == 'soon' %}warn{% elif i.cal_state == 'ok' %}ok{% else %}idle{% endif %}" aria-hidden="true"></i>
+                <span class="lx-rack-name">{{ i.name }}</span>
+                <span class="lx-rack-code">{% if i.cal_state == 'overdue' %}OVERDUE{% elif i.cal_state == 'soon' %}DUE SOON{% elif i.cal_state == 'ok' %}OK{% elif i.cal_state == 'off' %}OFFLINE{% else %}NO DATA{% endif %}</span>
+                <span class="lx-rack-date">{{ i.cal_text }}</span>
+                <span class="lx-calwin" aria-hidden="true">{% if i.cal_pos is not None %}<span class="mk" style="left: {{ i.cal_pos }}%"></span>{% endif %}</span>
+              </a>
+            </li>
+            {% empty %}<li class="lx-empty">No instruments registered.</li>{% endfor %}
+          </ul>
+          <p class="lx-empty" id="lx-inst-clear" hidden>All instruments shown are calibrated and on schedule.</p>
+          <p class="lxb-caption">Scale: 30 days ago · today · 90 days ahead. <a href="{% url 'catalog:instrument_list' %}">{% if instruments_more %}{{ instruments_more }} more · {% endif %}All instruments</a></p>
+        </section>
+
+        <section class="lxb-card">
+          <header class="lxb-head"><div><p class="lxb-tag">Table 3 · Staff</p><h2>Analyst load</h2></div></header>
+          {% for w in workload_rows %}
+          <div class="lx-hbar lxb-hbar" tabindex="0" data-worker="{{ w.name }}"><span class="name">{{ w.name }}</span><span class="track"><span style="width: {{ w.pct }}%"></span></span><span class="num">{{ w.count }}</span></div>
+          {% empty %}<p class="lx-empty">No open tests assigned.</p>{% endfor %}
+          <h3 class="lxb-sub">Top products</h3>
+          {% for p in products %}
+          <div class="lx-hbar lxb-hbar is-alt" tabindex="0" data-tip="{{ p.fuel_type__name }}: {{ p.n }} sample{{ p.n|pluralize }}"><span class="name">{{ p.fuel_type__name }}</span><span class="track"><span style="width: {{ p.pct }}%"></span></span><span class="num">{{ p.n }}</span></div>
+          {% endfor %}
+        </section>
+      </div>
+
+      <div class="lxb-two">
+        <section class="lxb-card" id="overdue">
+          <header class="lxb-head"><div><p class="lxb-tag">Queue</p><h2>Overdue tests</h2></div>{% if overdue_tests %}<label class="lx-search"><span class="sr-only">Filter overdue tests</span><input type="search" id="lx-filter" placeholder="Filter…" autocomplete="off"></label>{% endif %}</header>
+          {% if overdue_tests %}
+          <div class="lx-table-wrap">
+            <table class="lx-table lxb-table">
+              <thead><tr><th>Sample</th><th>Test</th><th>Analyst</th><th><button type="button" class="lx-sort" id="lx-sort-due" aria-label="Sort by due date">Due <span aria-hidden="true">&#8597;</span></button></th><th></th></tr></thead>
+              <tbody>
+              {% for t in overdue_top %}
+              <tr data-due="{{ t.due_date|date:'Y-m-d' }}">
+                <td data-label="Sample"><a href="{% url 'samples:detail' t.sample_id %}" class="lx-vial">{{ t.sample.sample_id }}</a></td>
+                <td data-label="Test">{{ t.test_method.name }}</td>
+                <td data-label="Analyst">{{ t.assigned_to.get_full_name|default:t.assigned_to.get_username|default:"Unassigned" }}</td>
+                <td data-label="Due" class="lx-overdue">{{ t.due_date|date:"j M" }}</td>
+                <td class="text-right"><a href="{% url 'labtests:enter_result' t.pk %}" class="lxb-btn lxb-btn-sm">Enter</a></td>
+              </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+            <p class="lx-empty" id="lx-filter-none" hidden>No overdue tests match that filter.</p>
+          </div>
+          {% if overdue_more %}<p class="lxb-caption"><a href="{% url 'labtests:my_worklist' %}">{{ overdue_more }} more overdue test{{ overdue_more|pluralize }}</a></p>{% endif %}
+          {% else %}
+          <p class="lx-empty">No overdue tests. Queue is clear.</p>
+          {% endif %}
+        </section>
+
+        <section class="lxb-card">
+          <header class="lxb-head"><div><p class="lxb-tag">Chain of custody</p><h2>Event log</h2></div></header>
+          {% if recent_activity %}
+          <ol class="lxb-log">
+            {% for e in recent_activity|slice:":6" %}
+            <li><time>{{ e.timestamp|date:"m-d H:i" }}</time><a href="{% url 'samples:detail' e.sample_id %}">{{ e.sample.sample_id }}</a><span>{{ e.action }}</span></li>
+            {% endfor %}
+          </ol>
+          {% else %}
+          <p class="lx-empty">No activity yet.</p>
+          {% endif %}
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+<div class="lx-tip" id="lx-tip" role="tooltip" hidden></div>
+{{ dash_json|json_script:"lx-data" }}
+<script src="{% static 'js/dashboard.js' %}" defer data-live="{% url 'dashboard:live' %}"></script>
+{% endblock %}
