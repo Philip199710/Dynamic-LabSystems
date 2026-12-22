@@ -8,7 +8,7 @@
     <tr><th>Sample</th><th>Fuel type</th><th>Test</th><th>Due</th><th>Status</th><th></th></tr>
     {% for t in tests %}
     <tr>
-      <td><a href="{% url 'samples:detail' t.sample_id %}">{{ t.sample.sample_id }}</a></td>
+      <td><a href="{% url 'samples:detail' t.sample_id %}" class="id-link">{{ t.sample.sample_id }}</a></td>
       <td>{{ t.sample.fuel_type.name }}</td>
       <td>{{ t.test_method.name }}</td>
       <td{% if t.overdue %} style="color:#c62a21;font-weight:600;"{% endif %}>{{ t.due_date|default:"—" }}</td>

@@ -21,14 +21,15 @@
 {% endif %}
 
 <div class="grid cols-4">
-  <div class="card stat"><div class="n">{{ points|length }}</div><div class="l">Results{% if selected_fuel %} · {{ selected_fuel.name }}{% endif %}</div></div>
-  <div class="card stat"><div class="n">{{ mean|default:"—" }}</div><div class="l">Mean</div></div>
-  <div class="card stat"><div class="n">{{ stdev|default:"—" }}</div><div class="l">Std. dev.</div></div>
-  <div class="card stat"><div class="n">{{ pass_count }} / {{ fail_count }}</div><div class="l">Pass / out of spec</div></div>
+  <div class="card stat"><div class="n">{{ points|length }}</div><div class="l">Results{% if selected_fuel %} for {{ selected_fuel.name }}{% endif %}</div></div>
+  <div class="card stat"><div class="n">{% if mean is not None %}{{ mean|floatformat:2 }}{% else %}–{% endif %}</div><div class="l">Average ({{ method.unit }})</div></div>
+  <div class="card stat"><div class="n">{% if mean is not None %}&plusmn;{{ stdev|floatformat:2 }}{% else %}–{% endif %}</div><div class="l">Typical spread (std. dev.)</div></div>
+  <div class="card stat">{% if spec_min is not None or spec_max is not None %}<div class="n">{{ pass_count }} <span class="muted" style="font-size:1rem;font-weight:500">passed</span> · {{ fail_count }} <span class="muted" style="font-size:1rem;font-weight:500">failed</span></div><div class="l">Spec {% if spec_min is not None %}min {{ spec_min }}{% endif %}{% if spec_min is not None and spec_max is not None %} · {% endif %}{% if spec_max is not None %}max {{ spec_max }}{% endif %}</div>{% else %}<div class="n">No spec</div><div class="l">No pass/fail range on file{% if selected_fuel %} for {{ selected_fuel.name }}{% endif %}</div>{% endif %}</div>
 </div>
 
 <div class="card">
-  <div class="section-title">Trend &amp; spec chart (shaded band = actual spec limit &middot; dotted lines = statistical mean / &plusmn;2&sigma; / &plusmn;3&sigma;)</div>
+  <div class="section-title">Results over time</div>
+  <p class="help" style="margin:-.3rem 0 .8rem">Each dot is one result: green passed, red failed, grey has no spec range. The green band is the spec range. The solid line is the average; dashed lines show the normal spread (&plusmn;2 and &plusmn;3 standard deviations).</p>
   {% if points %}
     <canvas id="trendChart" height="90"></canvas>
   {% else %}
@@ -38,7 +39,7 @@
 
 {% if fuel_types %}
 <div class="card">
-  <div class="section-title">Spec limits on file (all fuel types using this method)</div>
+  <div class="section-title">Spec ranges on file for this test</div>
   <table class="compact">
     <tr><th>Fuel type</th><th>Min</th><th>Max</th></tr>
     {% for f in fuel_types %}
@@ -64,7 +65,8 @@
   var canvas = document.getElementById('trendChart');
   if (!canvas) return;
   var points = JSON.parse(document.getElementById('points-data').textContent);
-  var labels = points.map(function (p) { return p.date + ' · ' + p.label; });
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var labels = points.map(function (p) { var d = p.date.split('-'); return (+d[2]) + ' ' + MONTHS[+d[1] - 1]; });
   var values = points.map(function (p) { return p.value; });
   var pointColors = points.map(function (p) {
     if (p.pass_fail === false) return '#c62a21';
@@ -126,6 +128,18 @@
     flatLine('-3σ', window.CHART_LCL3, '#c62a21', [3, 3]),
   ].forEach(function (d) { if (d) datasets.push(d); });
 
+  // Fit the y-axis to the results and the spec range, not to the
+  // statistical lines: with very mixed results the +/-3 sigma lines can sit
+  // far outside anything physically possible (e.g. negative temperatures).
+  var bound = values.slice();
+  if (window.CHART_SPEC_MIN !== null) bound.push(window.CHART_SPEC_MIN);
+  if (window.CHART_SPEC_MAX !== null) bound.push(window.CHART_SPEC_MAX);
+  var lo = Math.min.apply(null, bound), hi = Math.max.apply(null, bound);
+  var pad = (hi - lo) * 0.15 || Math.abs(hi) * 0.05 || 1;
+  var step = Math.pow(10, Math.floor(Math.log10((hi - lo) || Math.abs(hi) || 1))) / 2;
+  var yMin = Math.floor((lo - pad) / step) * step, yMax = Math.ceil((hi + pad) / step) * step;
+  if (lo >= 0 && yMin < 0) yMin = 0;
+
   new Chart(canvas.getContext('2d'), {
     type: 'line',
     data: { labels: labels, datasets: datasets },
@@ -137,18 +151,19 @@
         legend: { position: 'bottom', labels: { boxWidth: 12 } },
         tooltip: {
           callbacks: {
+            title: function (items) { var p = points[items[0].dataIndex]; return p.label + ' · ' + p.date; },
             label: function (ctx) {
               if (ctx.dataset.label !== 'Result') return ctx.dataset.label + ': ' + ctx.formattedValue;
               var p = points[ctx.dataIndex];
-              var verdict = p.pass_fail === true ? 'PASS' : p.pass_fail === false ? 'OUT OF SPEC' : 'recorded';
-              return p.label + ': ' + ctx.formattedValue + ' — ' + verdict;
+              var verdict = p.pass_fail === true ? 'passed' : p.pass_fail === false ? 'failed (out of spec)' : 'no spec range';
+              return ctx.formattedValue + ' {{ method.unit|escapejs }} — ' + verdict;
             },
           },
         },
       },
       scales: {
-        x: { ticks: { maxRotation: 60, minRotation: 0 } },
-        y: { title: { display: true, text: '{{ method.unit|escapejs }}', color: '#6b6f80' } },
+        x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+        y: { min: yMin, max: yMax, title: { display: true, text: '{{ method.unit|escapejs }}', color: '#6b6f80' } },
       },
     },
   });

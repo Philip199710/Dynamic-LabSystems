@@ -18,27 +18,37 @@
 
 <div class="card">
   {% if samples %}
-  <table>
-    <tr><th>Sample ID</th><th>Fuel type</th><th>Source</th><th>Received</th><th>Status</th><th colspan="{% if perms.samples.delete_sample %}2{% else %}1{% endif %}"></th></tr>
+  <div class="list-tools">
+    <label class="list-search"><span class="sr-only">Search samples</span><input type="search" id="sample-search" placeholder="Search sample ID, fuel or source" autocomplete="off"></label>
+    <span class="muted" id="sample-count">{{ samples|length }} shown</span>
+  </div>
+  <table id="sample-table">
+    <thead><tr><th>Sample ID</th><th>Fuel type</th><th>Source</th><th>Received</th><th>Status</th><th></th></tr></thead>
+    <tbody>
     {% for s in samples %}
     <tr>
-      <td><a href="{% url 'samples:detail' s.pk %}">{{ s.sample_id }}</a></td>
+      <td><a href="{% url 'samples:detail' s.pk %}" class="id-link">{{ s.sample_id }}</a></td>
       <td>{{ s.fuel_type.name }}</td>
       <td>{{ s.source }}</td>
       <td>{{ s.date_received }}</td>
       <td><span class="badge {{ s.status|lower }}">{{ s.get_status_display }}</span></td>
-      <td><a href="{% url 'samples:detail' s.pk %}" class="btn small secondary">Open</a></td>
-      {% if perms.samples.delete_sample %}
-      <td>
-        <form method="post" action="{% url 'samples:delete' s.pk %}" onsubmit="return confirm('Permanently delete sample {{ s.sample_id }}? This cannot be undone.');">
-          {% csrf_token %}
-          <button type="submit" class="btn small danger">Delete</button>
-        </form>
-      </td>
-      {% endif %}
+      <td class="text-right"><a href="{% url 'samples:detail' s.pk %}" class="btn small secondary">Open</a></td>
     </tr>
     {% endfor %}
+    </tbody>
   </table>
+  <p class="empty" id="sample-none" hidden>No samples match that search.</p>
+  <script>
+  (function () {
+    var box = document.getElementById('sample-search'), rows = document.querySelectorAll('#sample-table tbody tr');
+    var none = document.getElementById('sample-none'), count = document.getElementById('sample-count');
+    box.addEventListener('input', function () {
+      var q = box.value.trim().toLowerCase(), n = 0;
+      rows.forEach(function (r) { var hit = !q || r.textContent.toLowerCase().indexOf(q) !== -1; r.hidden = !hit; if (hit) n++; });
+      none.hidden = n > 0; count.textContent = n + ' shown';
+    });
+  })();
+  </script>
   {% else %}
   <p class="empty">No samples match this filter.</p>
   {% endif %}

@@ -17,7 +17,7 @@
       <td>{{ profile.client.name }}</td>
       <td>{{ profile.user.get_full_name|default:profile.user.get_username }}</td>
       <td class="muted">{{ profile.user.email }}</td>
-      <td class="muted">{{ profile.requested_at|date:"M j, Y H:i" }}</td>
+      <td class="muted">{{ profile.requested_at|date:"j M Y, H:i" }}</td>
       <td>
         <form method="post" action="{% url 'accounts:approve_client' profile.pk %}">
           {% csrf_token %}

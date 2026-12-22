@@ -53,7 +53,7 @@
       <tr><td class="muted">Storage location</td><td>{{ sample.storage_location|default:"—" }}</td></tr>
       <tr><td class="muted">Received by</td><td>{{ sample.received_by.get_username|default:"—" }}</td></tr>
       <tr><td class="muted">Client portal</td><td>{% if sample.client %}{{ sample.client.name }}{% else %}<span class="muted">not linked</span>{% endif %}</td></tr>
-      <tr><td class="muted">Certificate</td><td>{% if sample.certificate %}{{ sample.certificate.certificate_number }} <span class="muted">— issued {{ sample.certificate.issued_at|date:"M j, Y H:i" }} by {{ sample.certificate.issued_by.get_username|default:"—" }}</span>{% else %}<span class="muted">not yet issued</span>{% endif %}</td></tr>
+      <tr><td class="muted">Certificate</td><td>{% if sample.certificate %}{{ sample.certificate.certificate_number }} <span class="muted">— issued {{ sample.certificate.issued_at|date:"j M Y, H:i" }} by {{ sample.certificate.issued_by.get_username|default:"—" }}</span>{% else %}<span class="muted">not yet issued</span>{% endif %}</td></tr>
       <tr><td class="muted">Notes</td><td>{{ sample.notes|default:"—" }}</td></tr>
     </table>
   </div>
@@ -136,7 +136,7 @@
     <tr><th>When</th><th>Action</th><th>By</th><th>Notes</th></tr>
     {% for entry in custody_log %}
     <tr>
-      <td class="muted" style="white-space:nowrap;">{{ entry.timestamp|date:"M j, Y H:i" }}</td>
+      <td class="muted" style="white-space:nowrap;">{{ entry.timestamp|date:"j M Y, H:i" }}</td>
       <td>{{ entry.action }}</td>
       <td>{{ entry.actor.get_username|default:"system" }}</td>
       <td class="muted">{{ entry.notes|default:"" }}</td>

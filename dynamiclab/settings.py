@@ -124,6 +124,9 @@ LANGUAGE_CODE = "en-us"
 TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "Asia/Bangkok")
 
 USE_I18N = True
+
+# Day-first dates everywhere (see dynamiclab/formats/en/formats.py).
+FORMAT_MODULE_PATH = ["dynamiclab.formats"]
 USE_TZ = True
 
 
