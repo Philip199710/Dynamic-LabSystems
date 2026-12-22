@@ -641,3 +641,13 @@ a.lx-readout:hover .lx-go, a.lx-readout:focus-visible .lx-go { opacity: 1; trans
   .lxa-log .who { grid-column: 1 / -1; }
   .lxa .lx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Navy hero tiles win over the older readout styles in every theme */
+.lx a.lx-readout.nv-kpi {
+  display: flex; flex-direction: column; gap: .35rem; min-height: 122px; padding: 1rem 1.15rem;
+  border-radius: 14px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15); color: #fff;
+  box-shadow: none; overflow: visible;
+}
+.lx a.lx-readout.nv-kpi:hover { background: rgba(255,255,255,.12); border-color: rgba(159,195,255,.55); box-shadow: none; }
+.lx .nv-hero { margin: 0; }
+@media (max-width: 760px) { .lx a.lx-readout.nv-kpi { min-height: 112px; padding: .9rem; } }

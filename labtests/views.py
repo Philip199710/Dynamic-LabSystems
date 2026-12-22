@@ -44,12 +44,50 @@ def enter_result(request, pk):
     return render(request, "labtests/result_form.html", {"form": form, "sample_test": sample_test})
 
 
+WORKLIST_VIEWS = [
+    ("mine", "My tests"),
+    ("all", "All open tests"),
+    ("overdue", "Overdue"),
+    ("unassigned", "Unassigned"),
+]
+
+
 @login_required
 def my_worklist(request):
-    tests = (
-        scoped(SampleTest.objects.filter(assigned_to=request.user), request, "sample__lab")
+    """Open tests for the lab, in four views: mine, all, overdue, unassigned.
+
+    Opens on "My tests" when the signed-in person has some, otherwise on
+    "All open tests", so a lab manager with nothing assigned to them still
+    sees the lab's work (and the dashboard's counts match what's listed).
+    """
+    from django.db.models import Q
+    from django.utils import timezone
+
+    today = timezone.localdate()
+    open_tests = (
+        scoped(SampleTest.objects, request, "sample__lab")
         .exclude(status=SampleTest.STATUS_COMPLETE)
-        .select_related("sample", "test_method")
-        .order_by("due_date")
+        .select_related("sample", "sample__fuel_type", "test_method", "assigned_to")
     )
-    return render(request, "labtests/worklist.html", {"tests": tests})
+    overdue_q = Q(due_date__lt=today)
+    counts = {
+        "mine": open_tests.filter(assigned_to=request.user).count(),
+        "all": open_tests.count(),
+        "overdue": open_tests.filter(overdue_q).count(),
+        "unassigned": open_tests.filter(assigned_to__isnull=True).count(),
+    }
+    view = request.GET.get("view")
+    if view not in counts:
+        view = "mine" if counts["mine"] else "all"
+    tests = {
+        "mine": open_tests.filter(assigned_to=request.user),
+        "all": open_tests,
+        "overdue": open_tests.filter(overdue_q),
+        "unassigned": open_tests.filter(assigned_to__isnull=True),
+    }[view]
+    tests = tests.order_by("due_date", "sample__sample_id")
+    tabs = [{"key": k, "label": label, "count": counts[k], "active": k == view} for k, label in WORKLIST_VIEWS]
+    return render(request, "labtests/worklist.html", {
+        "tests": tests, "tabs": tabs, "view": view, "counts": counts, "today": today,
+        "show_analyst": view != "mine",
+    })

@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from catalog.models import CalibrationRecord, FuelType, Instrument, SpecLimit, TestMethod
@@ -217,3 +218,36 @@ class DataRetentionTests(TestCase):
     def test_healthz_ok(self):
         response = self.client.get("/healthz")
         self.assertEqual(response.status_code, 200)
+
+
+class WorklistViewTests(TestCase):
+    def setUp(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+        from labs.testing import default_lab, login_lab_user, make_lab_user
+
+        self.me = make_lab_user("manager1")
+        self.other = make_lab_user("analyst9")
+        login_lab_user(self.client, self.me)
+        fuel = FuelType.objects.get_or_create(code="DIESEL", defaults={"name": "Diesel"})[0]
+        method = TestMethod.objects.create(code="WL-T", name="Worklist Test", standard_reference="X", unit="")
+        today = timezone.localdate()
+        for i, (who, due) in enumerate([(self.other, today - timedelta(days=3)), (self.other, today + timedelta(days=2)), (None, today + timedelta(days=5))]):
+            s = Sample.objects.create(fuel_type=fuel, source=f"S{i}", lab=default_lab())
+            SampleTest.objects.create(sample=s, test_method=method, assigned_to=who, due_date=due)
+
+    def test_opens_on_all_when_nothing_is_mine(self):
+        resp = self.client.get(reverse("labtests:my_worklist"))
+        self.assertEqual(resp.context["view"], "all")
+        self.assertEqual(len(resp.context["tests"]), 3)
+        self.assertContains(resp, "Nothing is assigned to you right now")
+
+    def test_views_filter(self):
+        counts = self.client.get(reverse("labtests:my_worklist")).context["counts"]
+        self.assertEqual(counts, {"mine": 0, "all": 3, "overdue": 1, "unassigned": 1})
+        self.assertEqual(len(self.client.get(reverse("labtests:my_worklist") + "?view=overdue").context["tests"]), 1)
+        self.assertEqual(len(self.client.get(reverse("labtests:my_worklist") + "?view=unassigned").context["tests"]), 1)
+        mine = self.client.get(reverse("labtests:my_worklist") + "?view=mine")
+        self.assertEqual(len(mine.context["tests"]), 0)
+        self.assertContains(mine, "See all open tests")

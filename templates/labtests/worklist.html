@@ -1,24 +1,59 @@
 {% extends "base.html" %}
-{% block title %}My worklist · {{ SITE_NAME }}{% endblock %}
+{% block title %}Worklist · {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<div class="page-header"><h1>My worklist</h1><p class="subtitle">Tests assigned to {{ user.get_username }} that aren't complete yet.</p></div>
+<div class="page-header">
+  <div>
+    <h1>Worklist</h1>
+    <p class="subtitle">{% if view == "mine" %}Tests assigned to you that aren't complete yet.{% elif view == "overdue" %}Open tests past their due date, oldest first.{% elif view == "unassigned" %}Open tests nobody has been assigned to yet.{% else %}Every open test in this lab, earliest due first.{% endif %}</p>
+  </div>
+</div>
+
+<nav class="filters" aria-label="Worklist views">
+  {% for t in tabs %}<a href="?view={{ t.key }}" class="{% if t.active %}active{% endif %}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }} <span class="wl-count{% if t.key == 'overdue' and t.count %} is-red{% endif %}">{{ t.count }}</span></a>{% endfor %}
+</nav>
+
+{% if view == "all" and not counts.mine %}
+<p class="wl-note">Nothing is assigned to you right now, so this shows the whole lab's open tests.</p>
+{% endif %}
+
 <div class="card">
   {% if tests %}
-  <table>
-    <tr><th>Sample</th><th>Fuel type</th><th>Test</th><th>Due</th><th>Status</th><th></th></tr>
+  <div class="list-tools">
+    <label class="list-search"><span class="sr-only">Search the worklist</span><input type="search" id="wl-search" placeholder="Search sample, test, analyst" autocomplete="off"></label>
+    <span class="muted" id="wl-count">{{ tests|length }} shown</span>
+  </div>
+  <div class="table-scroll">
+  <table id="wl-table">
+    <thead><tr><th>Sample</th><th>Fuel type</th><th>Test</th>{% if show_analyst %}<th>Analyst</th>{% endif %}<th>Due</th><th>Status</th><th></th></tr></thead>
+    <tbody>
     {% for t in tests %}
     <tr>
       <td><a href="{% url 'samples:detail' t.sample_id %}" class="id-link">{{ t.sample.sample_id }}</a></td>
       <td>{{ t.sample.fuel_type.name }}</td>
       <td>{{ t.test_method.name }}</td>
-      <td{% if t.overdue %} style="color:#c62a21;font-weight:600;"{% endif %}>{{ t.due_date|default:"—" }}</td>
+      {% if show_analyst %}<td>{% if t.assigned_to %}{{ t.assigned_to.get_full_name|default:t.assigned_to.get_username }}{% else %}<span class="muted">Unassigned</span>{% endif %}</td>{% endif %}
+      <td class="wl-due{% if t.overdue %} is-late{% endif %}">{{ t.due_date|default:"—" }}{% if t.overdue %}<small>{{ t.due_date|timesince:today }} late</small>{% endif %}</td>
       <td><span class="badge {{ t.status|lower }}">{{ t.get_status_display }}</span></td>
-      <td><a href="{% url 'labtests:enter_result' t.pk %}" class="btn small">Enter result</a></td>
+      <td class="text-right"><a href="{% url 'labtests:enter_result' t.pk %}" class="btn small">Enter result</a></td>
     </tr>
     {% endfor %}
+    </tbody>
   </table>
+  </div>
+  <p class="empty" id="wl-none" hidden>No tests match that search.</p>
+  <script>
+  (function () {
+    var box = document.getElementById("wl-search"), rows = document.querySelectorAll("#wl-table tbody tr");
+    var none = document.getElementById("wl-none"), count = document.getElementById("wl-count");
+    box.addEventListener("input", function () {
+      var q = box.value.trim().toLowerCase(), n = 0;
+      rows.forEach(function (r) { var hit = !q || r.textContent.toLowerCase().indexOf(q) !== -1; r.hidden = !hit; if (hit) n++; });
+      none.hidden = n > 0; count.textContent = n + " shown";
+    });
+  })();
+  </script>
   {% else %}
-  <p class="empty">Nothing on your worklist right now.</p>
+  <p class="empty">{% if view == "mine" %}Nothing is assigned to you right now. <a href="?view=all">See all open tests</a>.{% elif view == "overdue" %}No overdue tests. Everything is on schedule.{% elif view == "unassigned" %}Every open test has someone assigned.{% else %}No open tests in this lab.{% endif %}</p>
   {% endif %}
 </div>
 {% endblock %}

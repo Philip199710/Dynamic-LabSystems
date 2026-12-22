@@ -5,49 +5,43 @@
 <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
 <div class="lx lxa">
 
-  <!-- 1. Header: who, where, what needs doing today -->
-  <section class="lxa-head">
-    <div class="lxa-head-text">
-      <p class="lxa-status"><span class="lx-live" aria-hidden="true"></span>{% if CURRENT_LAB %}{{ CURRENT_LAB.name }} ({{ CURRENT_LAB.code }}) · {% endif %}{{ today|date:"l j F Y" }} · <span id="lx-clock" data-epoch="{{ now|date:'U' }}" data-tz-offset="{{ now|date:'Z' }}">{{ now|date:"H:i:s" }}</span> <span class="lxa-updated">(updated <span id="lx-updated">{{ now|date:"H:i" }}</span>)</span></p>
+  <!-- 1. Navy hero: who, where, what needs doing, and the four headline numbers -->
+  <section class="nv-hero" aria-label="Today in the lab">
+    <svg class="nv-mol" viewBox="0 0 600 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g fill="none" stroke="#9fc3ff" stroke-width="1.4"><polygon points="409.4,73 409.4,107 380,124 350.6,107 350.6,73 380,56" stroke-opacity=".16"/><polygon points="468.3,73 468.3,107 438.9,124 409.4,107 409.4,73 438.9,56" stroke-opacity=".24"/><polygon points="438.9,124 438.9,158 409.4,175 380,158 380,124 409.4,107" stroke-opacity=".12"/><polygon points="497.7,124 497.7,158 468.3,175 438.9,158 438.9,124 468.3,107" stroke-opacity=".2"/><polygon points="527.2,73 527.2,107 497.7,124 468.3,107 468.3,73 497.7,56" stroke-opacity=".14"/><polygon points="527.2,175 527.2,209 497.7,226 468.3,209 468.3,175 497.7,158" stroke-opacity=".1"/><line x1="350.6" y1="73" x2="300" y2="40" stroke-opacity=".18"/></g><g fill="#9fc3ff" fill-opacity=".3"><circle cx="380" cy="56" r="3"/><circle cx="438.9" cy="56" r="3"/><circle cx="409.4" cy="107" r="3"/><circle cx="468.3" cy="107" r="3"/><circle cx="497.7" cy="158" r="3"/><circle cx="300" cy="40" r="4"/></g></svg>
+    <div class="nv-hero-main">
+      <p class="nv-eyebrow"><span class="lx-live" aria-hidden="true"></span>{% if CURRENT_LAB %}{{ CURRENT_LAB.code }} · {{ CURRENT_LAB.name }} · {% endif %}{{ today|date:"D j M Y" }} · <span id="lx-clock" data-epoch="{{ now|date:'U' }}" data-tz-offset="{{ now|date:'Z' }}">{{ now|date:"H:i:s" }}</span> <span class="nv-updated">(updated <span id="lx-updated">{{ now|date:"H:i" }}</span>)</span></p>
       <h1>{{ greeting }}{% if user.first_name %}, {{ user.first_name }}{% endif %}</h1>
-      <p class="lxa-todo" id="lx-attn-line" data-mode="list">
-        {% if attention_summary %}<span class="lxa-todo-label">To do today:</span>
-          {% for a in attention_summary %}<a href="{{ a.href }}" class="lxa-chip tone-{{ a.tone }}">{{ a.text }}</a>{% endfor %}
+      <p class="nv-todo" id="lx-attn-line" data-mode="list">
+        {% if attention_summary %}{% for a in attention_summary %}<a href="{{ a.href }}" class="lxa-chip tone-{{ a.tone }}">{{ a.text }}</a>{% endfor %}
         {% else %}<span class="lxa-allclear">Nothing waiting. All work is on schedule.</span>{% endif %}
       </p>
+      <div class="nv-actions">
+        <a href="{% url 'samples:create' %}" class="nv-btn nv-btn-white">+ Register sample</a>
+        <a href="{% url 'labtests:my_worklist' %}" class="nv-btn nv-btn-ghost">Open worklist</a>
+      </div>
     </div>
-    <div class="lx-hero-actions">
-      <a href="{% url 'samples:create' %}" class="lx-btn lx-btn-primary">Register sample</a>
-      <a href="{% url 'labtests:my_worklist' %}" class="lx-btn lx-btn-line">My worklist</a>
+    <div class="nv-kpis" aria-label="Key numbers">
+      <a class="lx-readout nv-kpi" href="{% url 'samples:list' %}">
+        <span class="nv-kpi-l">Samples this month</span>
+        <span class="nv-kpi-n"><span class="lx-val" data-key="this_month" data-value="{{ this_month }}">{{ this_month }}</span></span>
+        <span class="nv-kpi-s {% if month_delta > 0 %}up{% elif month_delta < 0 %}down{% endif %}">{% if month_delta > 0 %}+{{ month_delta }} vs last month{% elif month_delta < 0 %}{{ month_delta }} vs last month{% else %}Same as last month{% endif %}</span>
+      </a>
+      <a class="lx-readout nv-kpi" href="{% url 'labtests:my_worklist' %}?view=all">
+        <span class="nv-kpi-l">Tests in progress</span>
+        <span class="nv-kpi-n"><span class="lx-val" data-key="open_tests" data-value="{{ open_tests_count }}">{{ open_tests_count }}</span></span>
+        <span class="nv-kpi-s {% if overdue_tests %}down{% endif %}">{% if overdue_tests %}<span class="lx-val" data-key="overdue" data-value="{{ overdue_tests|length }}">{{ overdue_tests|length }}</span> past due{% else %}None overdue{% endif %}</span>
+      </a>
+      <a class="lx-readout nv-kpi" href="{% url 'dashboard:analytics_index' %}">
+        <span class="nv-kpi-l">Results within spec</span>
+        <span class="nv-kpi-n">{% if pass_rate is not None %}<span class="lx-val" data-key="pass_rate" data-value="{{ pass_rate }}" data-decimals="1">{{ pass_rate }}</span><small>%</small>{% else %}–{% endif %}</span>
+        <span class="nv-kpi-s">{% if pass_rate is not None %}{{ pass_count }} passed · {{ fail_count }} failed{% else %}No results with a spec yet{% endif %}</span>
+      </a>
+      <a class="lx-readout nv-kpi" href="{% url 'samples:list' %}?status=COMPLETE">
+        <span class="nv-kpi-l">Avg. days to complete</span>
+        <span class="nv-kpi-n">{% if avg_turnaround is not None %}<span class="lx-val" data-key="avg_turnaround" data-value="{{ avg_turnaround }}" data-decimals="1">{{ avg_turnaround }}</span><small>d</small>{% else %}–{% endif %}</span>
+        <span class="nv-kpi-s">{{ certs_month }} certificate{{ certs_month|pluralize }} this month</span>
+      </a>
     </div>
-  </section>
-
-  <!-- 2. The four headline numbers -->
-  <section class="lx-readouts" aria-label="Key numbers">
-    <a class="lx-readout" href="{% url 'samples:list' %}">
-      <header><span>Samples this month</span></header>
-      <p class="lx-num"><span class="lx-val" data-key="this_month" data-value="{{ this_month }}">{{ this_month }}</span></p>
-      <p class="lx-note {% if month_delta > 0 %}up{% elif month_delta < 0 %}down{% endif %}">{% if month_delta > 0 %}{{ month_delta }} more than{% elif month_delta < 0 %}{{ month_delta|stringformat:"d"|slice:"1:" }} fewer than{% else %}Same as{% endif %} this time last month</p>
-      <span class="lx-go" aria-hidden="true">View samples &rarr;</span>
-    </a>
-    <a class="lx-readout" href="{% url 'labtests:my_worklist' %}">
-      <header><span>Tests in progress</span></header>
-      <p class="lx-num"><span class="lx-val" data-key="open_tests" data-value="{{ open_tests_count }}">{{ open_tests_count }}</span></p>
-      <p class="lx-note {% if overdue_tests %}down{% endif %}">{% if overdue_tests %}<span class="lx-val" data-key="overdue" data-value="{{ overdue_tests|length }}">{{ overdue_tests|length }}</span> past due date{% else %}None overdue{% endif %}</p>
-      <span class="lx-go" aria-hidden="true">Open worklist &rarr;</span>
-    </a>
-    <a class="lx-readout" href="{% url 'dashboard:analytics_index' %}">
-      <header><span>Results within spec</span></header>
-      <p class="lx-num">{% if pass_rate is not None %}<span class="lx-val" data-key="pass_rate" data-value="{{ pass_rate }}" data-decimals="1">{{ pass_rate }}</span><small>%</small>{% else %}–{% endif %}</p>
-      <p class="lx-note">{% if pass_rate is not None %}{{ pass_count }} passed, {{ fail_count }} failed{% else %}No results with a spec yet{% endif %}</p>
-      <span class="lx-go" aria-hidden="true">See trends &rarr;</span>
-    </a>
-    <a class="lx-readout" href="{% url 'samples:list' %}?status=COMPLETE">
-      <header><span>Average days to complete</span></header>
-      <p class="lx-num">{% if avg_turnaround is not None %}<span class="lx-val" data-key="avg_turnaround" data-value="{{ avg_turnaround }}" data-decimals="1">{{ avg_turnaround }}</span><small>days</small>{% else %}–{% endif %}</p>
-      <p class="lx-note">{{ certs_month }} certificate{{ certs_month|pluralize }} issued this month</p>
-      <span class="lx-go" aria-hidden="true">Completed samples &rarr;</span>
-    </a>
   </section>
 
   <!-- 3. Action: what needs attention, and the overdue tests themselves -->
@@ -88,7 +82,7 @@
         </table>
         <p class="lx-empty" id="lx-filter-none" hidden>No overdue tests match that search.</p>
       </div>
-      {% if overdue_more %}<p class="lx-more"><a href="{% url 'labtests:my_worklist' %}">See all {{ overdue_tests|length }} overdue tests &rarr;</a></p>{% endif %}
+      {% if overdue_more %}<p class="lx-more"><a href="{% url 'labtests:my_worklist' %}?view=overdue">See all {{ overdue_tests|length }} overdue tests &rarr;</a></p>{% endif %}
       {% else %}
       <p class="lx-empty">No overdue tests.</p>
       {% endif %}

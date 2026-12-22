@@ -1,14 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Admin console · {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<div class="console-hero">
-  <div>
-    <span class="adm-badge"><i></i>Dynamic APAC admin</span>
+<section class="nv-hero nv-hero-console" aria-label="Admin overview">
+  <div class="nv-hero-main">
+    <p class="nv-eyebrow"><span class="lx-live" aria-hidden="true"></span>Dynamic APAC admin · {{ SITE_NAME }}</p>
     <h1>Admin console</h1>
-    <p class="muted" style="margin:0.2rem 0 0;">{{ SITE_NAME }} · signed in as {{ user.get_full_name|default:user.get_username }}</p>
+    <p class="nv-sub" style="margin-top:-.2rem">Signed in as {{ user.get_full_name|default:user.get_username }}. Licences, devices, sign-ins and every customer lab in one place.</p>
+    <div class="nv-actions">
+      <a class="nv-btn nv-btn-white" href="{% url 'labs:list' %}">Labs &amp; licences</a>
+      <a class="nv-btn nv-btn-ghost" href="{% url 'admin:index' %}">Open data administration</a>
+    </div>
   </div>
-  <a class="btn" href="{% url 'admin:index' %}">Open data administration</a>
-</div>
+  <div class="nv-kpis">
+    <div class="nv-kpi"><span class="nv-kpi-l">Samples on record</span><span class="nv-kpi-n">{{ stats.samples_total }}</span><span class="nv-kpi-s">all labs</span></div>
+    <div class="nv-kpi"><span class="nv-kpi-l">Registered this month</span><span class="nv-kpi-n">{{ stats.samples_month }}</span><span class="nv-kpi-s">new samples</span></div>
+    <div class="nv-kpi"><span class="nv-kpi-l">In progress</span><span class="nv-kpi-n">{{ stats.samples_open }}</span><span class="nv-kpi-s">not yet complete</span></div>
+    <div class="nv-kpi"><span class="nv-kpi-l">COAs issued</span><span class="nv-kpi-n">{{ stats.certs_total }}</span><span class="nv-kpi-s">{{ stats.certs_month }} this month</span></div>
+  </div>
+</section>
 
 {% include "labs/_nav.html" with tab="console" %}
 
@@ -27,16 +36,8 @@
 </div>
 {% endif %}
 
-<div class="console-grid">
-  <div class="card stat"><div class="n">{{ stats.samples_total }}</div><div class="l">Samples on record</div></div>
-  <div class="card stat"><div class="n">{{ stats.samples_month }}</div><div class="l">Registered this month</div></div>
-  <div class="card stat"><div class="n">{{ stats.samples_open }}</div><div class="l">In progress</div></div>
-  <div class="card stat"><div class="n">{{ stats.certs_total }}</div><div class="l">COAs issued ({{ stats.certs_month }} this month)</div></div>
-</div>
-
-<div class="console-cols">
-  <div style="display:grid;gap:1rem;align-content:start;">
-  <div class="card">
+<div class="console-board">
+<div class="card">
     <p class="section-title">Customer labs</p>
     <table>
       <thead><tr><th>Lab</th><th>Logins</th><th>Licence</th><th>Samples</th><th></th></tr></thead>
@@ -52,26 +53,23 @@
       {% empty %}<tr><td colspan="5" class="empty">No labs yet.</td></tr>{% endfor %}
       </tbody>
     </table>
-    <p style="margin:.75rem 0 0;"><a class="btn btn-sm" href="{% url 'labs:list' %}">+ Add a lab</a></p>
+    <p class="card-foot"><a class="btn btn-sm" href="{% url 'labs:list' %}">+ Add a lab</a></p>
   </div>
-  <div class="card">
-    <p class="section-title">Security alerts (last 7 days)</p>
-    {% for e in flagged %}
-      <div class="feed-row"><span><strong>{{ e.username }}</strong> <span class="muted">{{ e.lab.code|default:"Dynamic" }}</span><br><span class="muted">{% if e.new_network %}New network{% else %}{{ e.get_outcome_display }}{% endif %} · {{ e.place|default:e.ip|default:"unknown" }}</span></span><span class="muted">{{ e.created_at|date:"d M H:i" }}</span></div>
-    {% empty %}<p class="empty">No new-network or blocked sign-ins.</p>{% endfor %}
-    <p style="margin:.5rem 0 0;"><a href="{% url 'labs:signins' %}">Full sign-in log &rarr;</a></p>
-  </div>
-  </div>
-
-  <div style="display:grid;gap:1rem;align-content:start;">
-    <div class="card">
+<div class="card">
       <p class="section-title">DMS event feed</p>
       <div class="feed-row"><span>Recipient</span><strong>{{ feed.recipient|default:"— not set —" }}</strong></div>
       <div class="feed-row"><span>Email delivery</span>{% if feed.smtp_ready %}<span class="pill-ok">● Connected</span>{% else %}<span class="pill-warn">● Not configured</span>{% endif %}</div>
       <div class="feed-row"><span>Events</span><span class="muted">Sample registered · Sample tested · COA issued</span></div>
       {% if not feed.smtp_ready %}<p class="help">Set EMAIL_HOST, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD and DEFAULT_FROM_EMAIL on Render to start delivery.</p>{% endif %}
     </div>
-    <div class="card">
+<div class="card">
+    <p class="section-title">Security alerts (last 7 days)</p>
+    {% for e in flagged %}
+      <div class="feed-row"><span><strong>{{ e.username }}</strong> <span class="muted">{{ e.lab.code|default:"Dynamic" }}</span><br><span class="muted">{% if e.new_network %}New network{% else %}{{ e.get_outcome_display }}{% endif %} · {{ e.place|default:e.ip|default:"unknown" }}</span></span><span class="muted">{{ e.created_at|date:"d M H:i" }}</span></div>
+    {% empty %}<p class="empty">No new-network or blocked sign-ins.</p>{% endfor %}
+    <p class="card-foot"><a href="{% url 'labs:signins' %}">Full sign-in log &rarr;</a></p>
+  </div>
+<div class="card">
       <p class="section-title">Go to</p>
       <div class="console-links">
         <a href="{% url 'dashboard:home' %}">Lab dashboard <span>&rarr;</span></a>
@@ -80,12 +78,11 @@
         <a href="{% url 'accounts:pending_clients' %}">Client approvals <span>&rarr;</span></a>
       </div>
     </div>
-    <div class="card">
+<div class="card board-wide">
       <p class="section-title">Latest samples</p>
       {% for s in recent %}
         <div class="feed-row"><a href="{% url 'samples:detail' s.pk %}"><strong>{{ s.sample_id }}</strong></a><span class="muted">{{ s.fuel_type.code }} · {{ s.get_status_display }}</span></div>
       {% empty %}<p class="empty">No samples yet.</p>{% endfor %}
     </div>
-  </div>
 </div>
 {% endblock %}
