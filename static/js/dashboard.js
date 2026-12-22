@@ -236,7 +236,15 @@
           var row = el.closest(".lx-alert");
           if (row) { row.classList.toggle("is-clear", !v); flash(row); }
         });
-        if (attnLine) attnLine.innerHTML = d.attention_total
+        if (attnLine && attnLine.getAttribute("data-mode") === "list") {
+          var chips = attnLine.querySelectorAll(".lxa-chip");
+          var now = (d.summary || []).join("|"), was = Array.prototype.map.call(chips, function (c) { return c.textContent; }).join("|");
+          if (now !== was && d.summary) {
+            if (!d.summary.length) attnLine.innerHTML = '<span class="lxa-allclear">Nothing waiting. All work is on schedule.</span>';
+            else if (chips.length === d.summary.length) chips.forEach(function (c, i) { c.textContent = d.summary[i]; });
+            flash(attnLine);
+          }
+        } else if (attnLine) attnLine.innerHTML = d.attention_total
           ? "<strong>" + d.attention_total + " item" + (d.attention_total === 1 ? "" : "s") + "</strong> need" + (d.attention_total === 1 ? "s" : "") + " attention"
           : "all systems normal";
       })

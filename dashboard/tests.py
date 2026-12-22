@@ -56,11 +56,20 @@ class DashboardTests(TestCase):
         row = resp.context["methods_qc"][0]
         self.assertEqual((row["pass"], row["fail"]), (2, 1))
         self.assertEqual(resp.context["heat_total"], 3)
-        self.assertContains(resp, "QC control chart")
-        self.assertContains(resp, "Results by test method")
+        self.assertContains(resp, "Pass rate by week")
+        self.assertContains(resp, "Results by test")
 
     def test_charts_empty_state(self):
         resp = self.client.get(reverse("dashboard:home"))
         self.assertIsNone(resp.context["qc"])
-        self.assertContains(resp, "Control chart appears once results")
+        self.assertContains(resp, "This chart appears once results")
         self.assertContains(resp, "No completed samples yet")
+
+    def test_attention_summary_is_plain_language(self):
+        from dashboard.views import _attention_summary
+        items = _attention_summary([
+            {"label": "Overdue tests", "count": 1, "tone": "red", "href": "#"},
+            {"label": "Ready for certificate", "count": 3, "tone": "green", "href": "#"},
+            {"label": "Calibration overdue", "count": 0, "tone": "amber", "href": "#"},
+        ])
+        self.assertEqual([i["text"] for i in items], ["1 overdue test", "3 samples ready for their COA"])

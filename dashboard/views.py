@@ -187,7 +187,12 @@ def _dashboard_context(request):
          "href": reverse("accounts:pending_clients"), "hint": "Portal sign-ups"},
     ]
 
+    # Plain-language "what needs doing" line for the header, one phrase per
+    # non-zero item, instead of a single mixed total.
+    attention_summary = _attention_summary(attention)
+
     context = {
+        "attention_summary": attention_summary,
         "greeting": greeting,
         "intake90": intake90,
         "workload_detail": workload_detail,
@@ -228,6 +233,25 @@ def _dashboard_context(request):
     }
     context.update(viz)
     return context
+
+
+_SUMMARY_PHRASES = {
+    "Overdue tests": ("overdue test", "overdue tests"),
+    "Ready for certificate": ("sample ready for its COA", "samples ready for their COA"),
+    "Calibration overdue": ("instrument past calibration", "instruments past calibration"),
+    "Requests awaiting intake": ("client request to receive", "client requests to receive"),
+    "Client accounts to approve": ("client account to approve", "client accounts to approve"),
+}
+
+
+def _attention_summary(attention):
+    out = []
+    for a in attention:
+        if not a["count"]:
+            continue
+        one, many = _SUMMARY_PHRASES.get(a["label"], (a["label"].lower(), a["label"].lower()))
+        out.append({"text": f"{a['count']} {one if a['count'] == 1 else many}", "tone": a["tone"], "href": a["href"]})
+    return out
 
 
 def _lab_visuals(request, today, results, turnaround_days, lab_samples):
@@ -388,7 +412,8 @@ def home(request):
         "intake": context["intake90"],
         "workload": context["workload_detail"],
     }
-    return render(request, "dashboard/home.html", context)
+    template = "dashboard/home_b.html" if request.GET.get("look") == "b" else "dashboard/home.html"
+    return render(request, template, context)
 
 
 @login_required
@@ -408,6 +433,7 @@ def live(request):
         },
         "alerts": {a["label"]: a["count"] for a in c["attention"]},
         "attention_total": c["attention_total"],
+        "summary": [x["text"] for x in c["attention_summary"]],
         "today": c["intake"][-1]["n"],
     })
 
