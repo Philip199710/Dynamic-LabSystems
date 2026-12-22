@@ -73,3 +73,27 @@ class DashboardTests(TestCase):
             {"label": "Calibration overdue", "count": 0, "tone": "amber", "href": "#"},
         ])
         self.assertEqual([i["text"] for i in items], ["1 overdue test", "3 samples ready for their COA"])
+
+    def test_theme_preview_switch(self):
+        resp = self.client.get(reverse("samples:list") + "?theme=c")
+        self.assertContains(resp, 'class="theme-c"')
+        self.assertContains(resp, "css/theme_c")
+        self.client.cookies["dl_theme"] = "c"
+        self.assertContains(self.client.get(reverse("samples:list")), 'class="theme-c"')
+        self.client.cookies["dl_theme"] = "zz"
+        resp = self.client.get(reverse("samples:list"))
+        self.assertContains(resp, 'class="theme-a"')
+        self.assertNotContains(resp, "css/theme_c")
+
+    def test_theme_d_status_line(self):
+        resp = self.client.get(reverse("samples:list") + "?theme=d")
+        self.assertContains(resp, 'class="theme-d"')
+        self.assertContains(resp, "css/theme_d")
+        self.assertContains(resp, 'class="statusline"')
+        self.assertNotContains(self.client.get(reverse("samples:list") + "?theme=a"), 'class="statusline"')
+
+    def test_theme_e_uses_local_fonts(self):
+        resp = self.client.get(reverse("samples:list") + "?theme=e")
+        self.assertContains(resp, 'class="theme-e theme-d"')
+        self.assertContains(resp, "css/theme_e")
+        self.assertNotContains(resp, "fonts.googleapis.com")

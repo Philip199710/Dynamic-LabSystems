@@ -5,9 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  {% if THEME == "c" %}<link rel="stylesheet" href="{% static 'css/theme_c.css' %}">{% endif %}
+  {% if THEME == "d" or THEME == "e" %}<link rel="stylesheet" href="{% static 'css/theme_d.css' %}">{% endif %}
+  {% if THEME == "e" %}  <link rel="stylesheet" href="{% static 'css/theme_e.css' %}">{% endif %}
   {% include "partials/splash_head.html" %}
 </head>
-<body>
+<body class="theme-{{ THEME|default:"a" }}{% if THEME == "e" %} theme-d{% endif %}">
   {% include "partials/splash.html" %}
   {% if user.is_authenticated %}
   <header class="navbar">
@@ -15,6 +18,7 @@
       <img src="{% static 'img/logo.png' %}" alt="{{ SITE_NAME }}">
       <span>{{ SITE_NAME }}</span>
     </div>
+    {% if THEME != "a" and CURRENT_LAB and not user.client_profile %}<p class="rail-lab"><strong>{{ CURRENT_LAB.name }}</strong><span>{{ CURRENT_LAB.code }}</span></p>{% endif %}
     <button type="button" class="nav-toggle" aria-label="Menu" aria-expanded="false" onclick="var h=this.closest('.navbar');var o=h.classList.toggle('open');this.setAttribute('aria-expanded',o)">
       <span></span><span></span><span></span>{% if CHAT_UNREAD %}<i class="nav-toggle-dot"></i>{% endif %}
     </button>
@@ -49,6 +53,17 @@
       {% endif %}
     </div>
   </header>
+  {% if THEME == "d" or THEME == "e" %}
+  <div class="statusline" role="status" aria-label="System status">
+    <div class="statusline-inner">
+      <span class="sl-item sl-ok"><i aria-hidden="true"></i>System online</span>
+      {% if CURRENT_LAB %}<span class="sl-item">{{ CURRENT_LAB.code }} · {{ CURRENT_LAB.name }}</span>{% endif %}
+      <span class="sl-item">{% now "D j M Y" %}</span>
+      <span class="sl-item sl-clock" data-epoch="{% now 'U' %}" data-tz="{% now 'Z' %}">{% now "H:i:s" %}</span>
+      <span class="sl-item sl-user">Signed in: {{ user.get_full_name|default:user.get_username }}</span>
+    </div>
+  </div>
+  {% endif %}
   {% endif %}
   <div class="container">
     {% if messages %}
@@ -69,6 +84,25 @@
       <p class="site-footer-copy">&copy; {% now "Y" %} {{ SITE_NAME }}. All rights reserved.</p>
     </div>
   </footer>
+  <script>
+  (function () {
+    // Remember a ?theme= choice; mark the current menu item.
+    var m = location.search.match(/[?&]theme=([a-z])/);
+    if (m) document.cookie = "dl_theme=" + m[1] + "; path=/; max-age=31536000; samesite=lax";
+    var links = document.querySelectorAll(".navbar nav a"), best = null, len = 0;
+    links.forEach(function (a) {
+      var p = a.getAttribute("href");
+      if (p && location.pathname.indexOf(p) === 0 && p.length > len) { best = a; len = p.length; }
+    });
+    if (best) { best.classList.add("active"); best.setAttribute("aria-current", "page"); }
+    var sl = document.querySelector(".sl-clock");
+    if (sl) {
+      var skew = parseInt(sl.getAttribute("data-epoch"), 10) * 1000 - Date.now(), tz = parseInt(sl.getAttribute("data-tz"), 10) * 1000;
+      var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+      setInterval(function () { var t = new Date(Date.now() + skew + tz); sl.textContent = pad(t.getUTCHours()) + ":" + pad(t.getUTCMinutes()) + ":" + pad(t.getUTCSeconds()); }, 1000);
+    }
+  })();
+  </script>
   {% if user.is_authenticated and not user.client_profile %}
   <script>
   (function () {

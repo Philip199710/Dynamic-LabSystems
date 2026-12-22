@@ -1,0 +1,131 @@
+/* Dynamic LabSystems — theme E, "Engineering sheet".
+   Built on theme D's layout (left rail + status line), restyled like a lab
+   data sheet / engineering drawing: IBM Plex type (self-hosted), light steel
+   rail, square edges, crop marks on panels, ruled tables, outlined tags.
+   Loaded with theme_d.css when THEME == "e" (?theme=e to try it). */
+
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 700; font-display: swap; src: url("../fonts/ibm-plex-sans-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/ibm-plex-mono-latin-600-normal.woff2") format("woff2"); }
+
+body.theme-e {
+  --d-ink: #121619;
+  --d-text: #21272a;
+  --d-sub: #555f66;
+  --d-faint: #8b949a;
+  --d-hair: #d5dadf;
+  --d-hair-2: #e6e9ec;
+  --d-rule: #c4cad1;
+  --d-row: #f4f6f8;
+  --d-accent: #3540c4;
+  --d-brand: #e8352b;
+  --d-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --e-steel: #f2f4f6;
+  --e-steel-2: #e7ebef;
+  font-family: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 15px;
+}
+.theme-e input, .theme-e select, .theme-e textarea, .theme-e button { font-family: inherit; }
+
+/* ---------- Light steel rail ---------- */
+.theme-e .navbar { background: var(--e-steel); background-image: none; border-right: 1px solid var(--d-hair); }
+.theme-e .navbar .brand { border-bottom-color: var(--d-hair); }
+.theme-e .navbar .brand span { color: var(--d-ink); }
+.theme-e .navbar .brand img { border: 1px solid var(--d-hair); }
+.theme-e .rail-lab { border-bottom-color: var(--d-hair); }
+.theme-e .rail-lab strong { color: var(--d-ink); }
+.theme-e .rail-lab span { color: var(--d-sub); }
+.theme-e .navbar nav { padding: .7rem .6rem; gap: 2px; }
+.theme-e .navbar nav a { color: #3d464c; border-left: 0; border-radius: 4px; padding: .6rem .7rem; }
+.theme-e .navbar nav a::before { color: #8b949a; }
+.theme-e .navbar nav a:hover { background: var(--e-steel-2); color: var(--d-ink); }
+.theme-e .navbar nav a.active { background: #fff; color: var(--d-ink); box-shadow: 0 0 0 1px var(--d-hair), 0 1px 2px rgba(18,22,25,.06); position: relative; }
+.theme-e .navbar nav a.active::after { content: ""; position: absolute; left: 0; top: .5rem; bottom: .5rem; width: 3px; border-radius: 0 2px 2px 0; background: var(--d-brand); }
+.theme-e .navbar nav a.active::before { color: var(--d-brand); }
+.theme-e .navbar .user { border-top-color: var(--d-hair); color: var(--d-sub); }
+.theme-e .navbar .user > span:not(.lab-name) { color: var(--d-ink); }
+.theme-e .navbar .user button { color: var(--d-sub); }
+.theme-e .navbar .user button:hover { color: var(--d-ink); }
+.theme-e .lab-switch select { background: #fff; color: var(--d-ink); border-color: var(--d-hair); }
+.theme-e .nav-toggle { background: var(--e-steel-2); }
+.theme-e .nav-toggle span { background: var(--d-ink); }
+
+/* ---------- Dark status line ---------- */
+.theme-e .statusline { background: var(--d-ink); color: #c1c7cd; border-bottom: 0; }
+.theme-e .sl-item + .sl-item::before { background: #3e4449; }
+.theme-e .sl-ok { color: #fff; }
+.theme-e .sl-clock { color: #fff; }
+.theme-e .sl-user { color: #a2a9b0; }
+
+/* ---------- Title block ---------- */
+.theme-e .page-header, .theme-e .console-hero { border-bottom: 2px solid var(--d-ink); padding-bottom: 1.1rem; }
+.theme-e .page-header h1, .theme-e .console-hero h1 { font-weight: 600; letter-spacing: -.02em; font-size: 1.95rem; }
+.theme-e .page-header p.subtitle { font-family: var(--d-mono); font-size: .86rem; }
+
+/* ---------- Panels with crop marks ---------- */
+.theme-e .card { border-radius: 4px; box-shadow: none; border-color: var(--d-hair); position: relative; }
+.theme-e .card::after {
+  content: ""; position: absolute; inset: -5px; pointer-events: none;
+  background:
+    linear-gradient(var(--d-ink), var(--d-ink)) left top / 10px 1px no-repeat,
+    linear-gradient(var(--d-ink), var(--d-ink)) left top / 1px 10px no-repeat,
+    linear-gradient(var(--d-ink), var(--d-ink)) right top / 10px 1px no-repeat,
+    linear-gradient(var(--d-ink), var(--d-ink)) right top / 1px 10px no-repeat,
+    linear-gradient(var(--d-ink), var(--d-ink)) left bottom / 10px 1px no-repeat,
+    linear-gradient(var(--d-ink), var(--d-ink)) left bottom / 1px 10px no-repeat,
+    linear-gradient(var(--d-ink), var(--d-ink)) right bottom / 10px 1px no-repeat,
+    linear-gradient(var(--d-ink), var(--d-ink)) right bottom / 1px 10px no-repeat;
+  opacity: .35;
+}
+.theme-e .section-title { font-family: var(--d-mono); font-size: .92rem; font-weight: 600; border-bottom-color: var(--d-hair); }
+.theme-e .section-title::before { content: "§"; width: auto; height: auto; background: none; color: var(--d-brand); font-weight: 600; border-radius: 0; }
+
+/* Readings */
+.theme-e .stat .n { font-family: var(--d-mono); font-weight: 500; font-size: 2.3rem; letter-spacing: -.02em; }
+.theme-e .stat .l { font-weight: 500; }
+
+/* ---------- Ruled tables ---------- */
+.theme-e th { font-family: var(--d-mono); font-size: .78rem; font-weight: 600; color: var(--d-ink); border-bottom: 2px solid var(--d-ink); }
+.theme-e td { border-bottom-color: var(--d-hair-2); }
+
+/* ---------- Outlined tags ---------- */
+.theme-e .badge, .theme-e .rate-pill {
+  padding: .12rem .45rem !important; border: 1px solid currentColor !important; border-radius: 3px !important;
+  font-family: var(--d-mono); font-size: .76rem; font-weight: 500; background: #fff !important;
+}
+.theme-e .badge::before, .theme-e .rate-pill::before { width: 6px; height: 6px; border-radius: 1px; transform: none; }
+
+/* Buttons and fields: square edges */
+.theme-e .btn { border-radius: 4px; box-shadow: none; font-weight: 500; }
+.theme-e .btn.small, .theme-e .btn.btn-sm { border-radius: 4px; }
+.theme-e form input, .theme-e form select, .theme-e form textarea, .theme-e .list-search input { border-radius: 4px; box-shadow: none; }
+.theme-e .id-link { border-radius: 3px; font-family: var(--d-mono); font-weight: 500; }
+
+/* Filters as underlined tabs (selected = underline shape) */
+.theme-e .filters { background: none; border: 0; border-bottom: 1px solid var(--d-hair); border-radius: 0; padding: 0; gap: .25rem; display: flex; }
+.theme-e .filters a { border-radius: 0; padding: .55rem .75rem; border-bottom: 2px solid transparent; margin-bottom: -1px; box-shadow: none; }
+.theme-e .filters a.active { background: none; box-shadow: none; color: var(--d-ink); font-weight: 600; border-bottom-color: var(--d-brand); }
+
+/* ---------- Dashboard ---------- */
+.theme-e .lx { --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; --navy: #121619; --ink: #121619; --blue: #3540c4; --line: #d5dadf; --grid-major: #e6e9ec; --sub: #555f66; }
+.theme-e .lx .lx-panel, .theme-e .lx .lx-readout, .theme-e .lx .lx-alert { border-radius: 4px; box-shadow: none; }
+.theme-e .lxa-head { border-bottom: 2px solid var(--d-ink); }
+.theme-e .lxa-head h1 { font-weight: 600; }
+.theme-e .lxa-ph h2 { font-family: var(--d-mono); font-size: .98rem; font-weight: 600; }
+.theme-e .lxa-ph h2::before { content: "§"; width: auto; height: auto; background: none; color: var(--d-brand); border-radius: 0; }
+.theme-e .lx .lx-num { font-weight: 500; }
+.theme-e .lxa-chip { border-radius: 3px; font-family: var(--d-mono); font-size: .82rem; font-weight: 500; }
+.theme-e .lx .lx-btn { border-radius: 4px; }
+.theme-e .lx .lx-table th { font-family: var(--d-mono); color: var(--d-ink); border-bottom: 2px solid var(--d-ink); }
+
+@media (max-width: 860px) {
+  .theme-e .navbar { background: var(--e-steel); }
+  .theme-e .navbar.open nav { border-top-color: var(--d-hair); }
+  .theme-e .card::after { inset: -3px; }
+  .theme-e .filters { overflow-x: auto; flex-wrap: nowrap; }
+  .theme-e .filters a { white-space: nowrap; }
+}

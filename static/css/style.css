@@ -395,7 +395,8 @@ table tr:first-child:hover th { background: none; }
 .btn:focus-visible, a:focus-visible, button:focus-visible { outline: 3px solid rgba(60,111,216,.45); outline-offset: 2px; }
 
 /* Status pills = dashboard chips */
-.badge, .rate-pill { padding: .2rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 600; border: 1px solid transparent; white-space: nowrap; }
+.badge, .rate-pill { padding: .2rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 600; border: 1px solid transparent; max-width: 100%; }
+td .badge, td .rate-pill { white-space: nowrap; }
 .badge.complete, .badge.pass, .rate-pill.rate-good { background: #eaf7f0; color: #0f7a49; border-color: #b9e2cc; }
 .badge.in_testing, .badge.in_progress, .rate-pill.rate-warn { background: #fdf5e4; color: #8a5f0b; border-color: #edd59d; }
 .badge.requested, .badge.fail, .badge.failed_retest, .rate-pill.rate-bad { background: #fdeeec; color: #b4231a; border-color: #f4c3be; }
