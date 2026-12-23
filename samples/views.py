@@ -1,4 +1,5 @@
 from django.contrib import messages
+from labtests.models import prime_spec_limits
 from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -10,16 +11,34 @@ from .forms import SampleForm
 from .models import Sample
 
 
-@login_required
-def sample_list(request):
+def _filtered_samples(request):
+    """Samples for this lab, narrowed by the list's status tab and search box."""
+    from django.db.models import Q
+
     status = request.GET.get("status", "")
-    samples = scoped(Sample.objects.select_related("fuel_type", "received_by"), request)
+    q = request.GET.get("q", "").strip()
+    samples = scoped(Sample.objects.select_related("fuel_type", "received_by", "client"), request)
     if status:
         samples = samples.filter(status=status)
+    if q:
+        samples = samples.filter(
+            Q(sample_id__icontains=q) | Q(fuel_type__name__icontains=q) | Q(source__icontains=q)
+            | Q(client__name__icontains=q)
+        )
+    return samples, status, q
+
+
+@login_required
+def sample_list(request):
+    from dynamiclab.paging import paginate
+
+    samples, status, q = _filtered_samples(request)
+    page, keep = paginate(request, samples)
     return render(
         request,
         "samples/sample_list.html",
-        {"samples": samples, "status_choices": Sample.STATUS_CHOICES, "current_status": status},
+        {"samples": page.object_list, "page": page, "keep": keep, "total": page.paginator.count,
+         "status_choices": Sample.STATUS_CHOICES, "current_status": status, "q": q},
     )
 
 
@@ -44,14 +63,14 @@ def sample_create(request):
 @login_required
 def sample_detail(request, pk):
     sample = get_object_or_404(scoped(Sample.objects.select_related("fuel_type", "received_by"), request), pk=pk)
-    tests = sample.tests.select_related("test_method", "assigned_to", "testresult", "testresult__instrument").all()
+    tests = prime_spec_limits(sample.tests.select_related("sample", "test_method", "assigned_to", "testresult", "testresult__instrument").all())
     custody_log = sample.custody_log.select_related("actor").all()
     assign_form = AssignTestForm(sample=sample)
     # Only offer methods that actually have a spec limit on file for this
     # sample's fuel type — e.g. Freezing Point (D2386) shouldn't show up as
     # assignable on a gasoline sample.
     available_methods = assignable_methods(sample.fuel_type, sample.lab).exclude(
-        id__in=tests.values_list("test_method_id", flat=True)
+        id__in=[t.test_method_id for t in tests]
     )
     return render(
         request,

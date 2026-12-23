@@ -141,7 +141,7 @@ body.theme-d { display: grid; grid-template-columns: 252px minmax(0, 1fr); grid-
 .theme-d .badge.requested, .theme-d .badge.fail, .theme-d .badge.failed_retest, .theme-d .rate-pill.rate-bad { color: var(--d-bad); }
 .theme-d .badge.fail::before, .theme-d .badge.failed_retest::before { border-radius: 1px; transform: rotate(45deg); width: 7px; height: 7px; }
 .theme-d .badge.received, .theme-d .badge.pending { color: var(--d-info); }
-.theme-d .badge.disposed, .theme-d .badge.unknown { color: var(--d-faint); }
+.theme-d .badge.disposed, .theme-d .badge.unknown { color: #5f6878; }
 .theme-d .badge.disposed::before, .theme-d .badge.unknown::before { background: none; border: 1.5px solid currentColor; }
 
 /* Buttons */

@@ -6,6 +6,22 @@ from catalog.models import Instrument, SpecLimit, TestMethod
 from samples.models import Sample
 
 
+def prime_spec_limits(sample_tests):
+    """Fill in spec_limit for many SampleTests from one query (avoids a query per row).
+
+    There is at most one SpecLimit per (test method, fuel type), so a dict
+    lookup gives exactly what SampleTest.spec_limit would have fetched.
+    Pass SampleTests with their sample loaded (select_related) to keep it query-free.
+    """
+    sample_tests = list(sample_tests)
+    if not sample_tests:
+        return sample_tests
+    limits = {(l.test_method_id, l.fuel_type_id): l for l in SpecLimit.objects.all()}
+    for st in sample_tests:
+        st._spec_limit = limits.get((st.test_method_id, st.sample.fuel_type_id))
+    return sample_tests
+
+
 class SampleTest(models.Model):
     STATUS_PENDING = "PENDING"
     STATUS_IN_PROGRESS = "IN_PROGRESS"
@@ -36,7 +52,13 @@ class SampleTest(models.Model):
 
     @property
     def spec_limit(self):
-        return SpecLimit.objects.filter(test_method=self.test_method, fuel_type=self.sample.fuel_type).first()
+        # Looked up once per test and remembered; prime_spec_limits() can fill
+        # this in for a whole list from a single query.
+        if not hasattr(self, "_spec_limit"):
+            self._spec_limit = SpecLimit.objects.filter(
+                test_method_id=self.test_method_id, fuel_type_id=self.sample.fuel_type_id
+            ).first()
+        return self._spec_limit
 
     @property
     def overdue(self):

@@ -98,7 +98,7 @@
   <div class="section-title">Tests &amp; results</div>
   {% if tests %}
   <table>
-    <tr><th>Test</th><th>Standard</th><th>Assigned to</th><th>Due</th><th>Status</th><th>Result</th><th>Instrument</th><th></th></tr>
+    <tr><th>Test</th><th>Standard</th><th>Assigned to</th><th>Due</th><th>Status</th><th>Result</th><th>Instrument</th><th><span class="sr-only">Actions</span></th></tr>
     {% for t in tests %}
     <tr>
       <td>{{ t.test_method.name }}</td>

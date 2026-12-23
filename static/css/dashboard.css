@@ -141,11 +141,11 @@ body:has(.lx) { background: #ffffff; }
 .lx-alert:hover { background: var(--soft); }
 .lx-alert-num { font-family: var(--mono); font-size: 1.3rem; font-weight: 600; text-align: center; }
 .sev-red { border-left-color: var(--red); } .sev-red .lx-alert-num { color: #c0271e; }
-.sev-green { border-left-color: var(--green); } .sev-green .lx-alert-num { color: var(--green); }
+.sev-green { border-left-color: var(--green); } .sev-green .lx-alert-num { color: #0f7a48; }
 .sev-amber { border-left-color: var(--amber); } .sev-amber .lx-alert-num { color: #9a6c0f; }
 .sev-navy { border-left-color: var(--blue); } .sev-navy .lx-alert-num { color: var(--blue); }
 .lx-alert.is-clear { border-left-color: var(--line); }
-.lx-alert.is-clear .lx-alert-num { color: #b3b9c6; }
+.lx-alert.is-clear .lx-alert-num { color: #6b7385; }
 .lx-alert-text strong { display: block; font-size: .87rem; color: var(--ink); }
 .lx-alert-text small { display: block; font-size: .74rem; color: var(--sub); }
 .lx-alert-go { color: #b3b9c6; transition: transform .15s, color .15s; }
@@ -210,7 +210,7 @@ body:has(.lx) { background: #ffffff; }
 .lx-rack-date { grid-column: 2; font-size: .74rem; color: var(--sub); }
 .cal-ok .lx-rack-code { color: var(--green); border-color: rgba(23,149,90,.3); }
 .cal-soon .lx-rack-code { color: #9a6c0f; border-color: rgba(200,144,26,.35); }
-.cal-overdue .lx-rack-code { color: #fff; background: var(--red); border-color: var(--red); }
+.cal-overdue .lx-rack-code { color: #fff; background: #c42b22; border-color: #c42b22; }
 
 /* Overdue table and vial labels */
 .lx-table-wrap { overflow-x: auto; }

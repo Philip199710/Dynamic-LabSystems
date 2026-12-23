@@ -7,7 +7,9 @@ from django.utils.functional import SimpleLazyObject
 from accounts.roles import is_dynamic_admin
 
 from .context import lab_for_user
-from .devices import DEVICE_COOKIE, device_for_request
+from . import location
+from .devices import DEVICE_COOKIE, client_ip, device_for_request, record_event
+from .models import LoginEvent
 
 EXEMPT_PREFIXES = ("/static/", "/media/", "/healthz", "/login/", "/logout/", "/dynamic/login/", "/portal/", "/register/", "/device/")
 
@@ -47,6 +49,26 @@ class LabMiddleware:
             return "Please sign in again — logins are now checked against approved PCs."
         if device.status != device.STATUS_APPROVED:
             return "This PC is no longer approved for your login. Sign in again to request approval."
+        lab = membership.lab
+        if lab.location_lock != lab.LOCK_OFF:
+            ip = client_ip(request)
+            net = location.network_of(ip)
+            if net != request.session.get("dl_loc_net"):
+                # Network changed since sign-in (or first visit since this check
+                # was introduced): re-check the licensed location.
+                verdict = location.check(lab, ip)
+                if not verdict:
+                    where = location.describe(verdict.geo, ip)
+                    record_event(
+                        request, user=user, lab=lab, device=device, outcome=LoginEvent.OUTCOME_BLOCKED,
+                        detail=f"Signed out: moved outside licensed location. {verdict.reason}", geo=verdict.geo,
+                        notify=location.refused_email(lab, user, where, during_session=True),
+                    )
+                    return (f"You were signed out: this login can only be used at {lab.name}'s licensed "
+                            f"location, and this connection ({where}) isn't it.")
+                if verdict.learn:
+                    location.learn(lab, ip, verdict.geo, user)
+                request.session["dl_loc_net"] = net
         # Touch last-seen at most every 10 minutes.
         now = timezone.now()
         if not device.last_seen or (now - device.last_seen).total_seconds() > 600:

@@ -11,8 +11,9 @@ from catalog.models import Instrument
 from chat.models import Channel
 
 from .context import ADMIN_VIEW_LAB_KEY
-from .forms import LabForm, LabUserForm, NewLabForm
-from .models import Device, Lab, LabMember, LoginEvent
+from . import location
+from .forms import LabForm, LabLocationForm, LabUserForm, NewLabForm
+from .models import Device, Lab, LabLocation, LabMember, LoginEvent
 
 DEFAULT_CHANNELS = [
     ("general", "Whole-lab announcements and day-to-day chat"),
@@ -58,7 +59,16 @@ def lab_detail(request, pk):
     User = get_user_model()
     licence_form = LabForm(instance=lab, prefix="lic")
     user_form = LabUserForm(lab=lab, prefix="user")
-    if request.method == "POST" and "save_licence" in request.POST:
+    location_form = LabLocationForm(prefix="loc")
+    if request.method == "POST" and "add_location" in request.POST:
+        location_form = LabLocationForm(request.POST, prefix="loc")
+        if location_form.is_valid():
+            loc = location_form.save(commit=False)
+            loc.lab, loc.source, loc.added_by = lab, LabLocation.SOURCE_MANUAL, request.user
+            loc.save()
+            messages.success(request, f"Location added for {lab.name}.")
+            return redirect("labs:detail", pk=pk)
+    elif request.method == "POST" and "save_licence" in request.POST:
         licence_form = LabForm(request.POST, instance=lab, prefix="lic")
         if licence_form.is_valid():
             licence_form.save()
@@ -98,6 +108,7 @@ def lab_detail(request, pk):
     return render(request, "labs/lab_detail.html", {
         "lab": lab, "people": people, "events": events,
         "licence_form": licence_form, "user_form": user_form,
+        "locations": lab.locations.select_related("added_by"), "location_form": location_form,
     })
 
 
@@ -160,8 +171,19 @@ def signin_log(request):
     lab_id = request.GET.get("lab")
     if lab_id and lab_id.isdigit():
         events = events.filter(lab_id=int(lab_id))
+    from .devices import client_ip
+
+    conn = {
+        "used": client_ip(request),
+        "headers": [(name, request.META.get(key, "")) for name, key in (
+            ("Direct connection", "REMOTE_ADDR"), ("X-Forwarded-For", "HTTP_X_FORWARDED_FOR"),
+            ("True-Client-IP", "HTTP_TRUE_CLIENT_IP"), ("CF-Connecting-IP", "HTTP_CF_CONNECTING_IP"),
+            ("X-Real-IP", "HTTP_X_REAL_IP"),
+        )],
+    }
     return render(request, "labs/signin_log.html", {
         "events": events[:300], "labs": Lab.objects.all(), "flag": request.GET.get("flag") == "1", "lab_id": lab_id,
+        "conn": conn,
     })
 
 
@@ -173,3 +195,37 @@ def view_lab(request):
     messages.info(request, f"Now viewing {lab.name}'s data.")
     nxt = request.POST.get("next") or "/dashboard/"
     return redirect(nxt if nxt.startswith("/") else "/dashboard/")
+
+
+@require_POST
+@dynamic_admin_required
+def location_remove(request, pk):
+    loc = get_object_or_404(LabLocation.objects.select_related("lab"), pk=pk)
+    lab = loc.lab
+    loc.delete()
+    remaining = lab.locations.count()
+    messages.success(
+        request,
+        f"Location removed from {lab.name}." + ("" if remaining else
+        " The lab now has no licensed location: its next staff sign-in will register a new one."),
+    )
+    return redirect("labs:detail", pk=lab.pk)
+
+
+@require_POST
+@dynamic_admin_required
+def allow_event_location(request, pk):
+    """Turn a refused sign-in's connection into an allowed location for its lab."""
+    event = get_object_or_404(LoginEvent.objects.select_related("lab"), pk=pk)
+    if event.lab is None or not event.ip:
+        messages.error(request, "That sign-in has no lab or address to allow.")
+        return redirect("labs:signins")
+    geo = location.lookup(event.ip) or {
+        "city": event.city, "country": event.country, "asn": "", "provider": event.provider,
+    }
+    location.register(event.lab, event.ip, geo, LabLocation.SOURCE_ALLOWED, by=request.user,
+                      label=f"Allowed from {event.username}'s sign-in")
+    messages.success(request, f"{location.describe(geo, event.ip)} is now allowed for {event.lab.name}. "
+                              f"{event.username} can sign in again.")
+    nxt = request.POST.get("next") or ""
+    return redirect(nxt if nxt.startswith("/dynamic/") else "labs:detail", **({} if nxt.startswith("/dynamic/") else {"pk": event.lab_id}))

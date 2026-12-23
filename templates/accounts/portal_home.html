@@ -12,7 +12,7 @@
 <div class="card">
   {% if samples %}
   <table>
-    <tr><th>Sample ID</th><th>Fuel type</th><th>Received</th><th>Status</th><th></th></tr>
+    <tr><th>Sample ID</th><th>Fuel type</th><th>Received</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
     {% for s in samples %}
     <tr>
       <td><a href="{% url 'accounts:portal_sample_detail' s.pk %}" class="id-link">{{ s.sample_id }}</a></td>

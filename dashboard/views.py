@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from catalog.models import FuelType, Instrument, SpecLimit, TestMethod
-from labtests.models import SampleTest, TestResult
+from labtests.models import prime_spec_limits, SampleTest, TestResult
 from samples.models import ChainOfCustodyEntry, Sample
 from labs.context import scoped
 
@@ -479,9 +479,11 @@ def analytics_index(request):
     results_by_method = defaultdict(list)
     recent_results = (
         scoped(TestResult.objects, request, "sample_test__sample__lab").filter(sample_test__test_method_id__in=method_ids)
-        .select_related("sample_test")
+        .select_related("sample_test__sample")
         .order_by("entered_at")
     )
+    recent_results = list(recent_results)
+    prime_spec_limits(r.sample_test for r in recent_results)
     for r in recent_results:
         results_by_method[r.sample_test.test_method_id].append(r)
 
@@ -528,7 +530,8 @@ def analytics_trend(request, method_id):
     results_qs = scoped(TestResult.objects, request, "sample_test__sample__lab").filter(sample_test__test_method=method)
     if selected_fuel is not None:
         results_qs = results_qs.filter(sample_test__sample__fuel_type=selected_fuel)
-    results = results_qs.select_related("sample_test__sample").order_by("entered_at")
+    results = list(results_qs.select_related("sample_test__sample").order_by("entered_at"))
+    prime_spec_limits(r.sample_test for r in results)
 
     points = []
     values = []

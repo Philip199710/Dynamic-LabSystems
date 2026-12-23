@@ -85,9 +85,20 @@ def my_worklist(request):
         "overdue": open_tests.filter(overdue_q),
         "unassigned": open_tests.filter(assigned_to__isnull=True),
     }[view]
+    q = request.GET.get("q", "").strip()
+    if q:
+        tests = tests.filter(
+            Q(sample__sample_id__icontains=q) | Q(test_method__name__icontains=q) | Q(sample__fuel_type__name__icontains=q)
+            | Q(assigned_to__username__icontains=q) | Q(assigned_to__first_name__icontains=q)
+            | Q(assigned_to__last_name__icontains=q)
+        )
     tests = tests.order_by("due_date", "sample__sample_id")
+    from dynamiclab.paging import paginate
+
+    page, keep = paginate(request, tests)
     tabs = [{"key": k, "label": label, "count": counts[k], "active": k == view} for k, label in WORKLIST_VIEWS]
     return render(request, "labtests/worklist.html", {
-        "tests": tests, "tabs": tabs, "view": view, "counts": counts, "today": today,
+        "tests": page.object_list, "page": page, "keep": keep, "q": q,
+        "tabs": tabs, "view": view, "counts": counts, "today": today,
         "show_analyst": view != "mine",
     })

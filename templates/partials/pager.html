@@ -1,0 +1,10 @@
+{% if page.paginator.num_pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  <span class="muted">Showing {{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }}</span>
+  <span class="pager-links">
+    {% if page.has_previous %}<a class="btn small secondary" href="?{{ keep }}page={{ page.previous_page_number }}" rel="prev">&larr; Previous</a>{% endif %}
+    <span class="pager-pos">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn small secondary" href="?{{ keep }}page={{ page.next_page_number }}" rel="next">Next &rarr;</a>{% endif %}
+  </span>
+</nav>
+{% endif %}

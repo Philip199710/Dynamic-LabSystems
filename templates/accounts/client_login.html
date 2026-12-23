@@ -20,7 +20,7 @@
         {% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}
       </ul>
       {% endif %}
-      {% if form.errors %}<p class="help" style="color:#c62a21;">Incorrect email or password.</p>{% endif %}
+      {% if form.errors %}{% for e in form.non_field_errors %}<p class="help" style="color:#c62a21;">{% if "Too many" in e %}{{ e }}{% else %}Incorrect email or password.{% endif %}</p>{% empty %}<p class="help" style="color:#c62a21;">Incorrect email or password.</p>{% endfor %}{% endif %}
       <form method="post">
         {% csrf_token %}
         <div class="field">
@@ -34,6 +34,7 @@
         <input type="hidden" name="next" value="{{ next|default:'/portal/' }}">
         <button type="submit" class="btn">Sign in</button>
       </form>
+      <p class="forgot-link"><a href="{% url 'password_reset' %}">Forgot password?</a></p>
       <p class="help" style="margin-top:1rem;">
         New client? <a href="{% url 'accounts:register' %}">Create an account</a><br>
         Lab staff use the <a href="{% url 'login' %}">staff sign-in</a> instead.

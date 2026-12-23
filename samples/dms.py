@@ -16,6 +16,7 @@ import json
 import logging
 import threading
 
+from labtests.models import prime_spec_limits
 from django.conf import settings
 from django.core.mail import EmailMessage
 from django.db import close_old_connections, transaction
@@ -59,7 +60,7 @@ def _sample_data(sample):
 
 def _results_data(sample):
     rows = []
-    for t in sample.tests.select_related("test_method", "testresult", "testresult__entered_by", "testresult__instrument"):
+    for t in prime_spec_limits(sample.tests.select_related("sample", "test_method", "testresult", "testresult__entered_by", "testresult__instrument")):
         result = t.result
         limit = t.spec_limit
         verdict = result.pass_fail if result else None

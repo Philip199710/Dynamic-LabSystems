@@ -24,6 +24,18 @@ class Lab(models.Model):
     auto_approve_first_device = models.BooleanField(
         default=True, help_text="Approve a login's first PC automatically; later PCs need Dynamic approval"
     )
+    LOCK_OFF = "OFF"
+    LOCK_NETWORK = "NETWORK"
+    LOCK_AREA = "AREA"
+    LOCK_CHOICES = [
+        (LOCK_AREA, "Lab's city and internet provider (recommended)"),
+        (LOCK_NETWORK, "Lab's own internet connection only (strictest)"),
+        (LOCK_OFF, "Off — staff can sign in from anywhere"),
+    ]
+    location_lock = models.CharField(
+        "Licensed location check", max_length=10, choices=LOCK_CHOICES, default=LOCK_AREA,
+        help_text="Staff sign-ins from anywhere else are refused. The first sign-in registers the lab's location.",
+    )
     is_active = models.BooleanField(default=True, help_text="Untick to suspend the lab (staff can't sign in)")
     licence_expires = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True)
@@ -46,6 +58,46 @@ class Lab(models.Model):
 
     def seats_left(self):
         return max(0, self.max_logins - self.active_logins())
+
+
+class LabLocation(models.Model):
+    """A place a lab's staff are licensed to sign in from.
+
+    network: the internet connection (an IP range, e.g. 41.79.12.0/24).
+    city / country / asn: the area and internet provider, used by the
+    "city and internet provider" check so a changing IP address at the lab
+    doesn't lock staff out.
+    """
+
+    SOURCE_LEARNED = "LEARNED"
+    SOURCE_ALLOWED = "ALLOWED"
+    SOURCE_MANUAL = "MANUAL"
+    SOURCE_CHOICES = [
+        (SOURCE_LEARNED, "Registered from the lab's first sign-in"),
+        (SOURCE_ALLOWED, "Allowed from the sign-in log"),
+        (SOURCE_MANUAL, "Added by Dynamic APAC"),
+    ]
+
+    lab = models.ForeignKey(Lab, on_delete=models.CASCADE, related_name="locations")
+    label = models.CharField(max_length=120, blank=True, help_text="e.g. Main lab, Juba")
+    network = models.CharField(max_length=50, blank=True, help_text="IP range, e.g. 41.79.12.0/24")
+    city = models.CharField(max_length=100, blank=True)
+    country = models.CharField(max_length=100, blank=True)
+    asn = models.CharField(max_length=20, blank=True, help_text="Internet provider number, e.g. AS37594")
+    provider = models.CharField(max_length=150, blank=True)
+    source = models.CharField(max_length=10, choices=SOURCE_CHOICES, default=SOURCE_MANUAL)
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return self.label or self.place or self.network
+
+    @property
+    def place(self):
+        return ", ".join(p for p in (self.city, self.country) if p)
 
 
 class LabMember(models.Model):
@@ -120,6 +172,7 @@ class LoginEvent(models.Model):
     city = models.CharField(max_length=100, blank=True)
     country = models.CharField(max_length=100, blank=True)
     user_agent = models.CharField(max_length=300, blank=True)
+    provider = models.CharField(max_length=150, blank=True, help_text="Internet provider (from the IP address)")
     new_network = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 

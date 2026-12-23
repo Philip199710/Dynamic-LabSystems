@@ -238,7 +238,7 @@
           {% if overdue_tests %}
           <div class="lx-table-wrap">
             <table class="lx-table lxb-table">
-              <thead><tr><th>Sample</th><th>Test</th><th>Analyst</th><th><button type="button" class="lx-sort" id="lx-sort-due" aria-label="Sort by due date">Due <span aria-hidden="true">&#8597;</span></button></th><th></th></tr></thead>
+              <thead><tr><th>Sample</th><th>Test</th><th>Analyst</th><th><button type="button" class="lx-sort" id="lx-sort-due" aria-label="Sort by due date">Due <span aria-hidden="true">&#8597;</span></button></th><th><span class="sr-only">Actions</span></th></tr></thead>
               <tbody>
               {% for t in overdue_top %}
               <tr data-due="{{ t.due_date|date:'Y-m-d' }}">

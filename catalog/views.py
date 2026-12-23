@@ -1,4 +1,5 @@
 from django.contrib import messages
+from labtests.models import prime_spec_limits
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -40,9 +41,10 @@ def instrument_detail(request, pk):
     else:
         form = CalibrationRecordForm(initial={"performed_at": timezone.localdate()})
 
-    results_using = instrument.test_results.select_related(
+    results_using = list(instrument.test_results.select_related(
         "sample_test__sample", "sample_test__test_method"
-    ).order_by("-entered_at")[:20]
+    ).order_by("-entered_at")[:20])
+    prime_spec_limits(r.sample_test for r in results_using)
 
     return render(
         request,

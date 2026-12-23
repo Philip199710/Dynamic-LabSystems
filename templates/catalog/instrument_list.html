@@ -9,7 +9,7 @@
 </div>
 <div class="card">
   <table>
-    <tr><th>Instrument</th><th>Measures</th><th>ASTM standard</th><th>Temperature range</th><th>Status</th><th>Last calibrated</th><th>Calibration due</th><th></th></tr>
+    <tr><th>Instrument</th><th>Measures</th><th>ASTM standard</th><th>Temperature range</th><th>Status</th><th>Last calibrated</th><th>Calibration due</th><th><span class="sr-only">Actions</span></th></tr>
     {% for i in instruments %}
     <tr>
       <td><a href="{% url 'catalog:instrument_detail' i.pk %}">{{ i.name }}</a></td>

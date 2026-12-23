@@ -11,7 +11,7 @@
 <div class="card">
   {% if pending %}
   <table>
-    <tr><th>Company</th><th>Contact</th><th>Email</th><th>Requested</th><th></th></tr>
+    <tr><th>Company</th><th>Contact</th><th>Email</th><th>Requested</th><th><span class="sr-only">Actions</span></th></tr>
     {% for profile in pending %}
     <tr>
       <td>{{ profile.client.name }}</td>

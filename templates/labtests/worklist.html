@@ -17,14 +17,17 @@
 {% endif %}
 
 <div class="card">
-  {% if tests %}
-  <div class="list-tools">
-    <label class="list-search"><span class="sr-only">Search the worklist</span><input type="search" id="wl-search" placeholder="Search sample, test, analyst" autocomplete="off"></label>
+  <form class="list-tools" method="get" role="search">
+    <input type="hidden" name="view" value="{{ view }}">
+    <label class="list-search"><span class="sr-only">Search the worklist</span><input type="search" id="wl-search" name="q" value="{{ q }}" placeholder="Search sample, test, analyst" autocomplete="off"></label>
+    <button type="submit" class="btn small secondary">Search all</button>
+    {% if q %}<a class="muted" href="?view={{ view }}">Clear</a>{% endif %}
     <span class="muted" id="wl-count">{{ tests|length }} shown</span>
-  </div>
+  </form>
+  {% if tests %}
   <div class="table-scroll">
   <table id="wl-table">
-    <thead><tr><th>Sample</th><th>Fuel type</th><th>Test</th>{% if show_analyst %}<th>Analyst</th>{% endif %}<th>Due</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th scope="col">Sample</th><th scope="col">Fuel type</th><th scope="col">Test</th>{% if show_analyst %}<th scope="col">Analyst</th>{% endif %}<th scope="col">Due</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
     <tbody>
     {% for t in tests %}
     <tr>
@@ -40,7 +43,8 @@
     </tbody>
   </table>
   </div>
-  <p class="empty" id="wl-none" hidden>No tests match that search.</p>
+  <p class="empty" id="wl-none" hidden>Nothing on this page matches. Press Enter or "Search all" to search every test.</p>
+  {% include "partials/pager.html" %}
   <script>
   (function () {
     var box = document.getElementById("wl-search"), rows = document.querySelectorAll("#wl-table tbody tr");
@@ -53,7 +57,7 @@
   })();
   </script>
   {% else %}
-  <p class="empty">{% if view == "mine" %}Nothing is assigned to you right now. <a href="?view=all">See all open tests</a>.{% elif view == "overdue" %}No overdue tests. Everything is on schedule.{% elif view == "unassigned" %}Every open test has someone assigned.{% else %}No open tests in this lab.{% endif %}</p>
+  <p class="empty">{% if q %}No open tests match &ldquo;{{ q }}&rdquo;.{% elif view == "mine" %}Nothing is assigned to you right now. <a href="?view=all">See all open tests</a>.{% elif view == "overdue" %}No overdue tests. Everything is on schedule.{% elif view == "unassigned" %}Every open test has someone assigned.{% else %}No open tests in this lab.{% endif %}</p>
   {% endif %}
 </div>
 {% endblock %}

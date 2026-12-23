@@ -1,17 +1,16 @@
 """Approved-device sign-in, and the sign-in log with location."""
 
 import ipaddress
-import json
 import logging
 import re
 import threading
-import urllib.request
 
 from django.conf import settings
 from django.core.mail import EmailMessage
 from django.db import close_old_connections, transaction
 from django.utils import timezone
 
+from .location import lookup, network_of  # noqa: F401  (network_of is imported from here elsewhere)
 from .models import Device, LoginEvent, hash_key, new_device_key
 
 logger = logging.getLogger(__name__)
@@ -21,8 +20,28 @@ DEVICE_COOKIE_AGE = 5 * 365 * 24 * 3600
 
 
 def client_ip(request):
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    ip = forwarded.split(",")[0].strip() if forwarded else request.META.get("REMOTE_ADDR", "")
+    """The visitor's real IP address.
+
+    Behind Render's proxy the address arrives in a header. CLIENT_IP_HEADER
+    names a header the proxy sets itself (so a visitor can't fake it); if it
+    isn't set, the X-Forwarded-For list is read XFF_INDEX places from the
+    end (-1 = the address the proxy itself saw), or from the start (0) for
+    older setups. See settings.
+    """
+    header = getattr(settings, "CLIENT_IP_HEADER", "")
+    ip = ""
+    if header:
+        ip = request.META.get(header, "").split(",")[0].strip()
+    if not ip:
+        forwarded = [p.strip() for p in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",") if p.strip()]
+        if forwarded:
+            idx = getattr(settings, "XFF_INDEX", 0)
+            try:
+                ip = forwarded[idx]
+            except IndexError:
+                ip = forwarded[0]
+        else:
+            ip = request.META.get("REMOTE_ADDR", "")
     try:
         ipaddress.ip_address(ip)
         return ip
@@ -56,13 +75,6 @@ def device_for_request(request, user):
     return Device.objects.filter(user=user, key_hash=hash_key(raw)).first()
 
 
-def network_of(ip):
-    try:
-        addr = ipaddress.ip_address(ip)
-    except (TypeError, ValueError):
-        return None
-    prefix = 24 if addr.version == 4 else 48
-    return str(ipaddress.ip_network(f"{ip}/{prefix}", strict=False))
 
 
 def is_new_network(user, ip):
@@ -76,17 +88,9 @@ def is_new_network(user, ip):
 
 
 def lookup_place(ip):
-    """Best-effort city/country for an IP (ipinfo.io, no key). Never raises."""
-    if not getattr(settings, "GEOIP_LOOKUP", True) or not ip:
-        return "", ""
-    try:
-        if ipaddress.ip_address(ip).is_private:
-            return "", ""
-        with urllib.request.urlopen(f"https://ipinfo.io/{ip}/json", timeout=3) as resp:
-            data = json.loads(resp.read().decode())
-        return data.get("city", "")[:100], data.get("country", "")[:100]
-    except Exception:
-        return "", ""
+    """Best-effort city/country for an IP. Never raises."""
+    geo = lookup(ip)
+    return (geo["city"], geo["country"]) if geo else ("", "")
 
 
 def _notify(subject, body):
@@ -107,18 +111,25 @@ def _notify(subject, body):
         send()
 
 
-def record_event(request, *, user=None, username="", lab=None, device=None, outcome, detail="", new_network=False):
+def record_event(request, *, user=None, username="", lab=None, device=None, outcome, detail="", new_network=False, geo=None, notify=None):
+    """Log a sign-in attempt. `geo` (from labs.location.lookup) fills the place
+    straight away; otherwise it is looked up in the background. `notify` is an
+    optional (subject, body) security email for Dynamic APAC."""
     ip = client_ip(request)
     event = LoginEvent.objects.create(
         user=user, username=username or (user.get_username() if user else ""), lab=lab, device=device,
         outcome=outcome, detail=detail[:200], ip=ip, user_agent=request.META.get("HTTP_USER_AGENT", "")[:300],
         new_network=new_network,
+        city=(geo or {}).get("city", ""), country=(geo or {}).get("country", ""), provider=(geo or {}).get("provider", ""),
     )
+    if notify:
+        _notify(*notify)
 
     def fill_place():
-        city, country = lookup_place(ip)
-        if city or country:
-            LoginEvent.objects.filter(pk=event.pk).update(city=city, country=country)
+        if geo is None:
+            g = lookup(ip)
+            if g:
+                LoginEvent.objects.filter(pk=event.pk).update(city=g["city"], country=g["country"], provider=g["provider"])
         if new_network:
             e = LoginEvent.objects.select_related("lab").get(pk=event.pk)
             _notify(

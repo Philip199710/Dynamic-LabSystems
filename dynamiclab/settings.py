@@ -147,6 +147,14 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard:home"
 LOGOUT_REDIRECT_URL = "login"
 CSRF_FAILURE_VIEW = "accounts.login_views.csrf_failure"
+# Where the visitor's real IP address comes from (used by the sign-in log and
+# the licensed-location check). CLIENT_IP_HEADER: a header the hosting proxy
+# sets and visitors can't fake, e.g. HTTP_TRUE_CLIENT_IP or HTTP_CF_CONNECTING_IP.
+# Otherwise X-Forwarded-For is read at position XFF_INDEX (0 = first entry,
+# -1 = the entry added by the proxy itself).
+CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "")
+XFF_INDEX = int(os.environ.get("XFF_INDEX", "0"))
+
 # City/country lookup for the sign-in log (ipinfo.io). Off in tests.
 GEOIP_LOOKUP = os.environ.get("GEOIP_LOOKUP", "1") == "1" and "test" not in sys.argv[1:2]
 
@@ -155,6 +163,18 @@ SITE_NAME = "Dynamic LabSystems"
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # HTTPS only. Cookies are never sent over plain http, http:// links are
+    # forwarded to https://, and browsers are told to use https for this site
+    # (HSTS) for 30 days. Subdomains are deliberately NOT included, so other
+    # dynamicapac.com sites are unaffected. /healthz stays reachable over
+    # plain http for Render's internal health check.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SSL_REDIRECT", "1") == "1"
+    SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", str(60 * 60 * 24 * 30)))
+    # Subdomains and the browser preload list are left off on purpose (see above).
+    SILENCED_SYSTEM_CHECKS += ["security.W005", "security.W021"]
 
 # Email
 # Sends a notification whenever a new sample is registered (see samples.emails).

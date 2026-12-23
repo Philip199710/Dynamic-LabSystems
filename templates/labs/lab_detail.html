@@ -14,7 +14,7 @@
 <div class="card">
   <p class="section-title">Logins &amp; approved PCs</p>
   <table>
-    <thead><tr><th>Login</th><th>Role</th><th>PCs</th><th>Last sign-in</th><th></th></tr></thead>
+    <thead><tr><th>Login</th><th>Role</th><th>PCs</th><th>Last sign-in</th><th><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
     {% for p in people %}
     <tr{% if not p.user.is_active %} style="opacity:.55;"{% endif %}>
@@ -39,18 +39,54 @@
   </table>
 </div>
 
+<div class="card loc-card" id="licensed-location">
+  <div class="loc-head">
+    <div>
+      <p class="section-title">Licensed location</p>
+      <p class="muted loc-mode">Check: <strong>{{ lab.get_location_lock_display }}</strong> · change it under Licence below.</p>
+    </div>
+    {% if lab.location_lock == "OFF" %}<span class="pill-warn">not enforced</span>{% elif locations %}<span class="pill-ok">enforced</span>{% else %}<span class="pill-warn">waiting for first sign-in</span>{% endif %}
+  </div>
+  <table class="compact">
+    <thead><tr><th scope="col">Place</th><th scope="col">Internet provider</th><th scope="col">IP range</th><th scope="col">Added</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    {% for loc in locations %}
+    <tr>
+      <td><strong>{{ loc.place|default:"—" }}</strong>{% if loc.label %}<br><span class="muted">{{ loc.label }}</span>{% endif %}</td>
+      <td>{{ loc.provider|default:"" }}{% if loc.asn %} <span class="muted">{{ loc.asn }}</span>{% endif %}{% if not loc.provider and not loc.asn %}<span class="muted">—</span>{% endif %}</td>
+      <td class="mono">{{ loc.network|default:"—" }}</td>
+      <td class="muted">{{ loc.created_at|date:"j M Y" }}<br>{{ loc.get_source_display }}</td>
+      <td class="text-right"><form method="post" action="{% url 'labs:location_remove' loc.pk %}">{% csrf_token %}<button class="btn btn-sm secondary" type="submit">Remove</button></form></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5" class="empty">No location registered yet. The lab's next staff sign-in registers it automatically, or add one below.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <details class="loc-add"{% if location_form.errors %} open{% endif %}>
+    <summary>Add a location by hand</summary>
+    <form method="post" class="loc-form">{% csrf_token %}<input type="hidden" name="add_location" value="1">
+      {{ location_form.non_field_errors }}
+      {% for field in location_form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}{{ field.errors }}</div>{% endfor %}
+      <button class="btn" type="submit">Add location</button>
+    </form>
+  </details>
+</div>
+
 <div class="console-cols">
   <div class="card">
     <p class="section-title">Recent sign-ins</p>
     <table class="compact">
-      <thead><tr><th>When</th><th>Login</th><th>Result</th><th>Where</th></tr></thead>
+      <thead><tr><th scope="col">When</th><th scope="col">Login</th><th scope="col">Result</th><th scope="col">Where</th></tr></thead>
       <tbody>
       {% for e in events %}
       <tr{% if e.new_network or e.outcome != "OK" %} class="flag-row"{% endif %}>
         <td class="muted" style="white-space:nowrap;">{{ e.created_at|date:"d M H:i" }}</td>
         <td>{{ e.username }}</td>
-        <td>{{ e.get_outcome_display }}{% if e.new_network %} <span class="badge" style="background:#fdf1d9;color:#b8860b;">new network</span>{% endif %}</td>
-        <td class="muted">{{ e.place|default:"" }}{% if e.place %}<br>{% endif %}{{ e.ip|default:"" }}</td>
+        <td>{{ e.get_outcome_display }}{% if e.new_network %} <span class="badge" style="background:#fdf1d9;color:#b8860b;">new network</span>{% endif %}
+          {% if "licensed location" in e.detail %}<br><span class="loc-refused">Outside licensed location</span>{% endif %}</td>
+        <td class="muted">{{ e.place|default:"" }}{% if e.provider %}{% if e.place %} · {% endif %}{{ e.provider }}{% endif %}{% if e.place or e.provider %}<br>{% endif %}{{ e.ip|default:"" }}
+          {% if "licensed location" in e.detail and e.ip %}<form method="post" action="{% url 'labs:allow_event_location' e.pk %}" class="loc-allow">{% csrf_token %}<button class="btn btn-sm" type="submit">Allow this location</button></form>{% endif %}</td>
       </tr>
       {% empty %}<tr><td colspan="4" class="empty">No sign-ins recorded yet.</td></tr>{% endfor %}
       </tbody>

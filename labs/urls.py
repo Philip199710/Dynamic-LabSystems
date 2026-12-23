@@ -10,5 +10,7 @@ urlpatterns = [
     path("device/<int:pk>/<str:action>/", views.device_decide, name="device_decide"),
     path("user/<int:pk>/toggle/", views.user_toggle, name="user_toggle"),
     path("signins/", views.signin_log, name="signins"),
+    path("location/<int:pk>/remove/", views.location_remove, name="location_remove"),
+    path("signin/<int:pk>/allow-location/", views.allow_event_location, name="allow_event_location"),
     path("view-lab/", views.view_lab, name="view_lab"),
 ]

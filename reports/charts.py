@@ -57,7 +57,10 @@ def render_trend_chart_png(test_method, fuel_type, current_result=None, lab=None
 
     values = [r.value for r in results]
     dates = [timezone.localtime(r.entered_at) for r in results]
-    verdicts = [r.pass_fail for r in results]
+    spec = SpecLimit.objects.filter(test_method=test_method, fuel_type=fuel_type).first()
+    # Every result here shares this one spec, so judge them against it
+    # directly instead of looking the spec up again for each result.
+    verdicts = [spec.evaluate(r.value) if spec else None for r in results]
     point_colors = [_PASS if v is True else _FAIL if v is False else _UNKNOWN for v in verdicts]
 
     current_idx = None
@@ -67,7 +70,6 @@ def render_trend_chart_png(test_method, fuel_type, current_result=None, lab=None
                 current_idx = i
                 break
 
-    spec = SpecLimit.objects.filter(test_method=test_method, fuel_type=fuel_type).first()
     min_v = spec.min_value if spec else None
     max_v = spec.max_value if spec else None
 

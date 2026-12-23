@@ -2,6 +2,7 @@ import base64
 import io
 import uuid
 
+from labtests.models import prime_spec_limits
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
@@ -35,7 +36,9 @@ def coa_context(sample):
     Shared by the staff-facing reports views below and the client-portal
     views in accounts.views, so both render the exact same certificate.
     """
-    tests = sample.tests.select_related("test_method", "assigned_to", "testresult", "testresult__instrument").all()
+    tests = prime_spec_limits(
+        sample.tests.select_related("sample", "test_method", "assigned_to", "testresult", "testresult__instrument").all()
+    )
     rows = []
     for t in tests:
         result = t.result
@@ -159,7 +162,11 @@ def issue_certificate(request, pk):
             from samples import dms
 
             dms.certificate_issued(certificate)
+            from accounts.emails import send_certificate_issued_notification
+
+            emailed = send_certificate_issued_notification(certificate, request)
             messages.success(
                 request, f"Certificate {certificate.certificate_number} issued for {sample.sample_id}."
+                + (f" The client has been emailed ({emailed} address{'es' if emailed != 1 else ''})." if emailed else "")
             )
     return redirect("samples:detail", pk=pk)

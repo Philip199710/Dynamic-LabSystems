@@ -30,6 +30,7 @@
         <input type="hidden" name="next" value="{{ next }}">
         <button type="submit" class="btn">Sign in</button>
       </form>
+      <p class="forgot-link"><a href="{% url 'password_reset' %}">Forgot password?</a></p>
       <p class="help" style="margin-top:1rem;">
         This sign-in is for lab staff. Are you a client?
         <a href="{% url 'accounts:client_login' %}">Sign in to your client portal</a>,

@@ -2,6 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from . import views
+from .login_views import PortalLoginView
 
 app_name = "accounts"
 
@@ -9,7 +10,7 @@ urlpatterns = [
     path("register/", views.client_register, name="register"),
     path(
         "portal/login/",
-        auth_views.LoginView.as_view(template_name="accounts/client_login.html"),
+        PortalLoginView.as_view(),
         name="client_login",
     ),
     path(

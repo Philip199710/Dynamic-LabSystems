@@ -1,0 +1,25 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · Dynamic LabSystems</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/lab-mark.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <main class="login-wrap">
+    <div class="login-card err-card">
+      <div class="login-logo">{% include "partials/lab_logo.html" with size="lg" %}</div>
+      <p class="err-code">{% block code %}{% endblock %}</p>
+      <h1>{% block heading %}{% endblock %}</h1>
+      <p class="err-text">{% block text %}{% endblock %}</p>
+      <div class="err-actions">
+        <a class="btn" href="/">Go to the start page</a>
+        <a class="btn secondary" href="javascript:history.back()">Go back</a>
+      </div>
+      <p class="help err-help">{% block help %}If you followed a link inside the system and landed here, tell Dynamic APAC which page you were on.{% endblock %}</p>
+    </div>
+  </main>
+</body>
+</html>

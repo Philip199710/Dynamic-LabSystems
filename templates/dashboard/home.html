@@ -88,7 +88,7 @@
       {% if overdue_tests %}
       <div class="lx-table-wrap">
         <table class="lx-table">
-          <thead><tr><th>Sample</th><th>Test</th><th>Analyst</th><th><button type="button" class="lx-sort" id="lx-sort-due" aria-label="Sort by due date">Due <span aria-hidden="true">&#8597;</span></button></th><th></th></tr></thead>
+          <thead><tr><th>Sample</th><th>Test</th><th>Analyst</th><th><button type="button" class="lx-sort" id="lx-sort-due" aria-label="Sort by due date">Due <span aria-hidden="true">&#8597;</span></button></th><th><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
           {% for t in overdue_top %}
           <tr data-due="{{ t.due_date|date:'Y-m-d' }}">
@@ -142,7 +142,7 @@
 
     <section class="lx-panel">
       <header class="lxa-ph"><div><h2>Where samples are now</h2><p>Click a tube to see those samples.</p></div></header>
-      <div class="lx-tubes" role="img" aria-label="Samples by stage">
+      <div class="lx-tubes" role="group" aria-label="Samples by stage">
         {% for p in pipeline %}
         <a class="lx-tube-wrap" href="{% url 'samples:list' %}?status={{ p.key }}" data-tip="{{ p.label }}: {{ p.count }} sample{{ p.count|pluralize }} ({{ p.pct }}% of all)">
           <span class="lx-tube"><span class="lx-liquid liq-{{ p.key|lower }}" style="height: {{ p.fill }}%"></span><span class="lx-grad" aria-hidden="true"></span></span>

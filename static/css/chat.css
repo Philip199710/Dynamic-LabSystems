@@ -43,7 +43,7 @@
 .chat-msg.cont .chat-avatar, .chat-msg.cont .chat-meta { display: none; }
 .chat-msg.cont > div:last-child { grid-column: 2; }
 .chat-avatar { width: 36px; height: 36px; border-radius: 9px; background: var(--navy); color: #fff; font-weight: 700; font-size: 0.8rem; display: grid; place-items: center; }
-.chat-msg.mine .chat-avatar, .chat-avatar.me { background: var(--red); }
+.chat-msg.mine .chat-avatar, .chat-avatar.me { background: #c42b22; }
 .chat-meta { display: flex; gap: 0.5rem; align-items: baseline; }
 .chat-meta strong { font-size: 0.9rem; }
 .chat-meta time { color: var(--muted); font-size: 0.74rem; }

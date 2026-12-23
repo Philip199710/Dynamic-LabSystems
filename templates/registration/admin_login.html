@@ -46,6 +46,7 @@
           <input type="hidden" name="next" value="{{ next }}">
           <button type="submit" class="btn">Sign in to the console</button>
         </form>
+        <p class="forgot-link"><a href="{% url 'password_reset' %}">Forgot password?</a></p>
         <a class="adm-back" href="{% url 'login' %}">&larr; Lab staff sign-in</a>
       </div>
     </section>

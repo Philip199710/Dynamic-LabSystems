@@ -4,26 +4,44 @@
 <div class="page-header">
   <div>
     <h1>Samples</h1>
-    <p class="subtitle">{{ samples|length }} sample{{ samples|length|pluralize }}{% if current_status %} &middot; filtered{% endif %}</p>
+    <p class="subtitle">{{ total }} sample{{ total|pluralize }}{% if current_status or q %} &middot; filtered{% endif %}{% if q %} by &ldquo;{{ q }}&rdquo;{% endif %}</p>
   </div>
-  <a href="{% url 'samples:create' %}" class="btn">+ Register sample</a>
+  <div class="page-actions">
+    <details class="export-menu">
+      <summary class="btn secondary">Export to Excel</summary>
+      <div class="export-pop">
+        <a href="{% url 'samples:export_samples' %}?{{ keep }}">These samples <span class="muted">(one row per sample)</span></a>
+        <form method="get" action="{% url 'samples:export_results' %}" class="export-range">
+          <p>All test results <span class="muted">(one row per result)</span></p>
+          <label>From <input type="date" name="from"></label>
+          <label>To <input type="date" name="to"></label>
+          <button type="submit" class="btn small">Download results</button>
+        </form>
+        <p class="muted export-note">CSV files open directly in Excel.</p>
+      </div>
+    </details>
+    <a href="{% url 'samples:create' %}" class="btn">+ Register sample</a>
+  </div>
 </div>
 
 <div class="filters">
-  <a href="{% url 'samples:list' %}" class="{% if not current_status %}active{% endif %}">All</a>
+  <a href="{% url 'samples:list' %}{% if q %}?q={{ q|urlencode }}{% endif %}" class="{% if not current_status %}active{% endif %}">All</a>
   {% for key, label in status_choices %}
-  <a href="?status={{ key }}" class="{% if current_status == key %}active{% endif %}">{{ label }}</a>
+  <a href="?status={{ key }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="{% if current_status == key %}active{% endif %}">{{ label }}</a>
   {% endfor %}
 </div>
 
 <div class="card">
-  {% if samples %}
-  <div class="list-tools">
-    <label class="list-search"><span class="sr-only">Search samples</span><input type="search" id="sample-search" placeholder="Search ID, fuel, source" autocomplete="off"></label>
+  <form class="list-tools" method="get" role="search">
+    {% if current_status %}<input type="hidden" name="status" value="{{ current_status }}">{% endif %}
+    <label class="list-search"><span class="sr-only">Search samples</span><input type="search" id="sample-search" name="q" value="{{ q }}" placeholder="Search ID, fuel, source, client" autocomplete="off"></label>
+    <button type="submit" class="btn small secondary">Search all</button>
+    {% if q %}<a class="muted" href="?{% if current_status %}status={{ current_status }}{% endif %}">Clear</a>{% endif %}
     <span class="muted" id="sample-count">{{ samples|length }} shown</span>
-  </div>
+  </form>
+  {% if samples %}
   <table id="sample-table">
-    <thead><tr><th>Sample ID</th><th>Fuel type</th><th>Source</th><th>Received</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th scope="col">Sample ID</th><th scope="col">Fuel type</th><th scope="col">Source</th><th scope="col">Received</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead>
     <tbody>
     {% for s in samples %}
     <tr>
@@ -37,7 +55,8 @@
     {% endfor %}
     </tbody>
   </table>
-  <p class="empty" id="sample-none" hidden>No samples match that search.</p>
+  <p class="empty" id="sample-none" hidden>Nothing on this page matches. Press Enter or "Search all" to search every sample.</p>
+  {% include "partials/pager.html" %}
   <script>
   (function () {
     var box = document.getElementById('sample-search'), rows = document.querySelectorAll('#sample-table tbody tr');
@@ -50,7 +69,7 @@
   })();
   </script>
   {% else %}
-  <p class="empty">No samples match this filter.</p>
+  <p class="empty">{% if q %}No samples match &ldquo;{{ q }}&rdquo;.{% else %}No samples match this filter.{% endif %}</p>
   {% endif %}
 </div>
 {% endblock %}

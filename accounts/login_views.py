@@ -12,9 +12,10 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 
 from .roles import is_dynamic_admin
+from .throttle import ThrottledLoginMixin
 
 
-class LabLoginForm(AuthenticationForm):
+class LabLoginForm(ThrottledLoginMixin, AuthenticationForm):
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
         if is_dynamic_admin(user):
@@ -38,7 +39,7 @@ class LabLoginForm(AuthenticationForm):
             )
 
 
-class AdminLoginForm(AuthenticationForm):
+class AdminLoginForm(ThrottledLoginMixin, AuthenticationForm):
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
         if not is_dynamic_admin(user):
@@ -56,8 +57,27 @@ class LabLoginView(LoginView):
         from labs.devices import check_device, client_ip, is_new_network, record_event, set_device_cookie
         from labs.models import Device, LoginEvent
 
+        from labs import location
+
         user = form.get_user()
         lab = user.lab_membership.lab
+        ip = client_ip(self.request)
+
+        # Licensed location first: a login used away from its lab never gets
+        # as far as registering a PC.
+        verdict = location.check(lab, ip)
+        if not verdict:
+            where = location.describe(verdict.geo, ip)
+            record_event(
+                self.request, user=user, lab=lab, outcome=LoginEvent.OUTCOME_BLOCKED,
+                detail=f"Outside licensed location. {verdict.reason}", geo=verdict.geo,
+                notify=location.refused_email(lab, user, where),
+            )
+            return render(self.request, "labs/location_blocked.html", {"lab": lab, "where": where, "login_user": user}, status=403)
+        if verdict.learn:
+            location.learn(lab, ip, verdict.geo, user)
+        self.request.session["dl_loc_net"] = location.network_of(ip)
+
         device, new_raw = check_device(self.request, user, lab)
         if device.status != Device.STATUS_APPROVED:
             revoked = device.status == Device.STATUS_REVOKED
@@ -70,7 +90,8 @@ class LabLoginView(LoginView):
             return set_device_cookie(response, new_raw) if new_raw else response
         new_net = is_new_network(user, client_ip(self.request))
         response = super().form_valid(form)
-        record_event(self.request, user=user, lab=lab, device=device, outcome=LoginEvent.OUTCOME_OK, new_network=new_net)
+        record_event(self.request, user=user, lab=lab, device=device, outcome=LoginEvent.OUTCOME_OK, new_network=new_net,
+                     geo=verdict.geo, detail="Licensed location registered" if verdict.learn else "")
         return set_device_cookie(response, new_raw) if new_raw else response
 
     def form_invalid(self, form):
@@ -109,6 +130,19 @@ class AdminLoginView(LoginView):
         response = super().form_valid(form)
         record_event(self.request, user=user, outcome=LoginEvent.OUTCOME_OK, detail="Dynamic admin", new_network=new_net)
         return response
+
+    def form_invalid(self, form):
+        _record_failure(self.request, form)
+        return super().form_invalid(form)
+
+
+class PortalLoginForm(ThrottledLoginMixin, AuthenticationForm):
+    pass
+
+
+class PortalLoginView(LoginView):
+    template_name = "accounts/client_login.html"
+    authentication_form = PortalLoginForm
 
     def form_invalid(self, form):
         _record_failure(self.request, form)

@@ -15,7 +15,7 @@
   {% include "partials/splash.html" %}
   {% if user.is_authenticated %}
   <header class="navbar">
-    <a class="brand" href="{% url 'dashboard:home' %}" aria-label="{{ SITE_NAME }} home">{% include "partials/lab_logo.html" %}</a>
+    <a class="brand" href="{% url 'dashboard:home' %}">{% include "partials/lab_logo.html" %}</a>
     {% if THEME != "a" and CURRENT_LAB and not user.client_profile %}<p class="rail-lab"><strong>{{ CURRENT_LAB.name }}</strong><span>{{ CURRENT_LAB.code }}</span></p>{% endif %}
     <button type="button" class="nav-toggle" aria-label="Menu" aria-expanded="false" onclick="var h=this.closest('.navbar');var o=h.classList.toggle('open');this.setAttribute('aria-expanded',o)">
       <span></span><span></span><span></span>{% if CHAT_UNREAD %}<i class="nav-toggle-dot"></i>{% endif %}
@@ -63,14 +63,14 @@
   </div>
   {% endif %}
   {% endif %}
-  <div class="container">
+  <main class="container" id="main">
     {% if messages %}
       <ul class="messages">
         {% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}
       </ul>
     {% endif %}
     {% block content %}{% endblock %}
-  </div>
+  </main>
 
   <footer class="site-footer">
     <div class="site-footer-inner">

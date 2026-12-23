@@ -1,5 +1,6 @@
 from functools import wraps
 
+from labtests.models import prime_spec_limits
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import get_object_or_404, redirect, render
@@ -88,7 +89,7 @@ def client_portal_sample_detail(request, profile, pk):
     sample = get_object_or_404(
         Sample.objects.select_related("fuel_type"), pk=pk, client=profile.client
     )
-    tests = sample.tests.select_related("test_method").all()
+    tests = prime_spec_limits(sample.tests.select_related("sample", "test_method", "testresult").all())
     locked = hasattr(sample, "certificate")
     rows = [
         {

@@ -98,3 +98,47 @@ def send_client_approved_notification(profile, request=None):
         )
     except Exception:
         logger.exception("Failed to send client-approved notification to %s", profile.user.email)
+
+
+def send_certificate_issued_notification(certificate, request=None):
+    """Tell the client a Certificate of Analysis is ready in their portal.
+
+    Goes to the client's approved portal users and its contact email (each
+    address once). Returns how many addresses were emailed (0 if the sample has no client).
+    """
+    sample = certificate.sample
+    client = getattr(sample, "client", None)
+    if client is None:
+        return 0
+    recipients = []
+    for profile in client.portal_users.filter(is_approved=True, user__is_active=True).select_related("user"):
+        if profile.user.email:
+            recipients.append(profile.user.email)
+    if client.contact_email:
+        recipients.append(client.contact_email)
+    recipients = list(dict.fromkeys(e.strip().lower() for e in recipients if e.strip()))
+    if not recipients:
+        return 0
+
+    path = reverse("accounts:portal_sample_detail", args=[sample.pk])
+    base = getattr(settings, "SITE_URL", "").rstrip("/")
+    url = request.build_absolute_uri(path) if request else (base + path if base else path)
+    lab = getattr(sample, "lab", None)
+    subject = f"[{settings.SITE_NAME}] Certificate ready: {sample.sample_id} ({certificate.certificate_number})"
+    body = (
+        f"The Certificate of Analysis for your sample {sample.sample_id} is ready.\n\n"
+        f"Certificate: {certificate.certificate_number}\n"
+        f"Sample:      {sample.sample_id} · {sample.fuel_type}\n"
+        f"Laboratory:  {lab.name if lab else settings.SITE_NAME}\n\n"
+        f"View and download it in the client portal:\n{url}\n\n"
+        f"This is an automated notification — do not reply to this email."
+    )
+    try:
+        send_mail(
+            subject=subject, message=body, from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=recipients, fail_silently=False,
+        )
+    except Exception:
+        logger.exception("Failed to send certificate-issued notification for %s", sample.sample_id)
+        return 0
+    return len(recipients)
