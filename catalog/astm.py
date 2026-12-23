@@ -24,6 +24,7 @@ CALC_D86 = "D86_PRESSURE"
 CALC_D93 = "D93_PRESSURE"
 CALC_KF = "KF_MASS"
 CALC_TEMP = "TEMP_RECORD"
+CALC_D1298 = "D1298_HYDROMETER"
 
 CALC_CHOICES = [
     (CALC_NONE, "None: technician types the final result"),
@@ -31,7 +32,80 @@ CALC_CHOICES = [
     (CALC_D93, "ASTM D93: barometric pressure correction of flash point"),
     (CALC_KF, "ASTM D6304: water (mg/kg) from water found (\u00b5g) and sample mass (g)"),
     (CALC_TEMP, "Record test temperature with the result"),
+    (CALC_D1298, "ASTM D1298: hydrometer reading corrected for glass expansion and converted to the "
+                 "reference temperature (ASTM D1250 / API 2540 Tables 53/54)"),
 ]
+
+# ---- ASTM D1298 / D1250 density conversion -------------------------------
+# Volume correction to 15 degC per API Standard 2540 (1980), Tables 53/54
+# (ASTM D1250 Adjunct, 1980 edition):
+#   VCF = exp(-a dt (1 + 0.8 a dt)),  dt = t - 15,  a = K0/rho15^2 + K1/rho15
+# Table A = generalized crude oils, B = generalized products, D = lubricating oils.
+TABLE_CRUDE = "A"
+TABLE_PRODUCTS = "B"
+TABLE_LUBES = "D"
+TABLE_NONE = "NONE"
+DENSITY_TABLE_CHOICES = [
+    (TABLE_PRODUCTS, "Refined products (ASTM D1250 Table 54B): gasoline, kerosene, jet, diesel, fuel oil"),
+    (TABLE_CRUDE, "Crude oil (Table 54A)"),
+    (TABLE_LUBES, "Lubricating oils (Table 54D)"),
+    (TABLE_NONE, "Not covered by ASTM D1250 (e.g. biodiesel, brake fluid, LPG): enter converted density"),
+]
+DENSITY_RANGES = {TABLE_CRUDE: (610.5, 1075.0), TABLE_PRODUCTS: (653.0, 1075.0), TABLE_LUBES: (800.0, 1164.0)}
+TEMPERATURE_RANGE_C = (-18.0, 95.0)
+
+
+def hydrometer_glass_correction(t, base):
+    """ASTM D1298 HYC factor for a soda-lime glass hydrometer calibrated at `base` degC."""
+    d = t - base
+    return 1.0 - 0.000023 * d - 0.00000002 * d * d
+
+
+def thermal_expansion_15(rho15, table):
+    if table == TABLE_CRUDE:
+        return 613.9723 / rho15 ** 2
+    if table == TABLE_LUBES:
+        return 0.6278 / rho15
+    # refined products: the group follows the density at 15 degC
+    if rho15 < 770.0:
+        return 346.4228 / rho15 ** 2 + 0.4388 / rho15  # gasolines
+    if rho15 < 787.5:
+        return -0.00336312 + 2680.3206 / rho15 ** 2  # transition zone
+    if rho15 < 838.5:
+        return 594.5418 / rho15 ** 2  # jet fuels, kerosene
+    return 186.9696 / rho15 ** 2 + 0.4862 / rho15  # fuel oils, diesel
+
+
+def vcf_15(rho15, t, table):
+    """Volume correction factor from 15 degC to t degC (volume at t x VCF = volume at 15)."""
+    import math
+
+    a = thermal_expansion_15(rho15, table)
+    dt = t - 15.0
+    return math.exp(-a * dt * (1.0 + 0.8 * a * dt))
+
+
+def density_15_from_observed(rho_t, t, table):
+    """Density at 15 degC from a (glass-corrected) density observed at t degC (Table 53 by iteration)."""
+    rho15 = rho_t
+    for _ in range(100):
+        nxt = rho_t / vcf_15(rho15, t, table)
+        if abs(nxt - rho15) < 1e-7:
+            return nxt
+        rho15 = nxt
+    return rho15
+
+
+def d1298_density(reading, t, base, ref, table, meniscus=0.0):
+    """Hydrometer reading (kg/m3) at t degC -> density at the reference temperature, kg/m3.
+
+    Returns (density_at_ref, density_15, corrected_reading).
+    """
+    corrected = (reading + (meniscus or 0.0)) * hydrometer_glass_correction(t, base)
+    rho15 = density_15_from_observed(corrected, t, table)
+    rho_ref = rho15 if ref == 15 else rho15 * vcf_15(rho15, ref, table)
+    return rho_ref, rho15, corrected
+
 
 
 def d86_correction(observed_c, pressure_kpa):
@@ -79,7 +153,9 @@ def repeatability_at(method, level):
     c = method.repeatability_power if method.repeatability_power is not None else 1.0
     if not a and not b:
         return None
-    return a + b * (abs(level) ** c if level is not None else 0.0)
+    r = a + b * (abs(level) ** c if level is not None else 0.0)
+    # Readings can't disagree by less than one reporting step, so r is never tighter than that.
+    return max(r, method.report_step or 0.0)
 
 
 def describe_repeatability(method):

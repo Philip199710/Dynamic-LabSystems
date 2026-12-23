@@ -145,6 +145,11 @@ class TestResult(models.Model):
                          f"{d.get('correction', 0):+.2f} {unit})")
         if d.get("test_temperature_c") is not None:
             parts.append(f"tested at {d['test_temperature_c']:g} °C")
+        if d.get("density_15") is not None:
+            men = f", meniscus {d['meniscus_correction']:+g}" if d.get("meniscus_correction") else ""
+            parts.append(f"hydrometer calibrated at {d['hydrometer_base_c']:g} °C{men}; glass-corrected "
+                         f"{d['glass_corrected']:.2f}; {d['density_15']:.2f} kg/m³ at 15 °C "
+                         f"(ASTM D1250 Table 54{d['table']}); converted to {d['reference_c']:g} °C")
         if self.raw_value is not None:
             avg = "average " if len(readings) > 1 else ""
             dec = step_decimals(self.sample_test.test_method.report_step)

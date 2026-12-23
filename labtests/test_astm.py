@@ -41,8 +41,7 @@ class AstmMathTests(SimpleTestCase):
         self.assertEqual(astm.kf_mg_per_kg(250, 2.5), 100)
 
 
-@override_settings(GEOIP_LOOKUP=False)
-class EntryTests(Base):
+class EntryHelpers:
     def method(self, **kw):
         defaults = dict(code="M-" + str(TestMethod.objects.count()), name="Test", standard_reference="ASTM D86", unit="\u00b0C")
         defaults.update(kw)
@@ -57,6 +56,9 @@ class EntryTests(Base):
         resp = self.client.post(reverse("labtests:enter_result", args=[st.pk]), data)
         return resp, TestResult.objects.filter(sample_test=st).first()
 
+
+@override_settings(GEOIP_LOOKUP=False)
+class EntryTests(EntryHelpers, Base):
     def test_rounded_value_is_what_gets_judged(self):
         m = self.method(report_step=0.5)
         resp, r = self.enter(m, {"value": 70.2}, spec={"max_value": 70})
@@ -174,3 +176,81 @@ class EntryTests(Base):
         coa = self.client.get(reverse("reports:coa_preview", args=[self.sample.pk])).content.decode()
         self.assertIn("<b>70.0</b>", coa)
         self.assertIn("ASTM E29", coa)
+
+
+class DensityConversionTests(SimpleTestCase):
+    """ASTM D1250 (API 2540, 1980) volume correction, checked against Measurement Canada's published tables."""
+
+    def test_jet_fuel_table_54b_at_800(self):
+        published = {-20: 1.0322, 0: 1.0139, 10: 1.0046, 20: 0.9953, 25: 0.9907, 30: 0.9860, 35: 0.9813, 40: 0.9766}
+        for t, vcf in published.items():
+            self.assertEqual(round(astm.vcf_15(800, t, astm.TABLE_PRODUCTS), 4), vcf, t)
+
+    def test_gasoline_table_54b_at_710(self):
+        published = {-20: 1.0450, 0: 1.0195, 10: 1.0065, 20: 0.9935, 30: 0.9803, 40: 0.9671}
+        for t, vcf in published.items():
+            self.assertEqual(round(astm.vcf_15(710, t, astm.TABLE_PRODUCTS), 4), vcf, t)
+
+    def test_observed_density_converts_back_exactly(self):
+        for table, rho15 in ((astm.TABLE_PRODUCTS, 845.0), (astm.TABLE_CRUDE, 870.0), (astm.TABLE_LUBES, 880.0)):
+            observed = rho15 * astm.vcf_15(rho15, 32.0, table)
+            self.assertAlmostEqual(astm.density_15_from_observed(observed, 32.0, table), rho15, places=6)
+
+    def test_hydrometer_glass_correction(self):
+        self.assertEqual(astm.hydrometer_glass_correction(15, 15), 1.0)
+        self.assertAlmostEqual(astm.hydrometer_glass_correction(35, 15), 1 - 0.000023 * 20 - 0.00000002 * 400)
+
+    def test_reading_to_density_at_20(self):
+        at_ref, at_15, glass = astm.d1298_density(794.0, 28.5, 15, 20, astm.TABLE_PRODUCTS)
+        self.assertAlmostEqual(glass, 794.0 * astm.hydrometer_glass_correction(28.5, 15))
+        self.assertAlmostEqual(at_ref, at_15 * astm.vcf_15(at_15, 20, astm.TABLE_PRODUCTS))
+        self.assertGreater(at_15, at_ref)  # oil is less dense at 20 than at 15
+        self.assertEqual(round(at_ref, 1), 800.1)
+
+
+@override_settings(GEOIP_LOOKUP=False)
+class HydrometerEntryTests(EntryHelpers, Base):
+    def d1298(self):
+        return self.method(code="D1298X", standard_reference="ASTM D1298", unit="kg/m\u00b3", report_step=0.1,
+                           repeatability_limit=0.5, calculation=astm.CALC_D1298, reference_temperature=20)
+
+    def test_hydrometer_reading_is_converted_to_20c(self):
+        _, r = self.enter(self.d1298(), {"value": 794.0, "test_temperature_c": 28.5, "hydrometer_base_c": "15"})
+        self.assertEqual(r.value, 800.1)
+        self.assertAlmostEqual(r.raw_inputs["density_15"], 803.773, places=2)
+        self.assertIn("Table 54B", r.working)
+        self.assertIn("converted to 20", r.working)
+
+    def test_replicate_hydrometer_readings_checked_after_conversion(self):
+        resp, r = self.enter(self.d1298(), {"replicate_values": "794.0, 795.0", "test_temperature_c": 28.5})
+        self.assertIsNone(r)
+        self.assertContains(resp, "more than this method allows")
+
+    def test_temperature_outside_the_tables_is_refused(self):
+        resp, r = self.enter(self.d1298(), {"value": 794.0, "test_temperature_c": 120})
+        self.assertIsNone(r)
+        self.assertContains(resp, "conversion covers")
+
+    def test_product_outside_d1250_takes_the_density_as_entered(self):
+        self.fuel.density_table = astm.TABLE_NONE
+        self.fuel.save()
+        _, r = self.enter(self.d1298(), {"value": 880.04, "test_temperature_c": 20})
+        self.assertEqual(r.value, 880.0)
+        self.assertNotIn("density_15", r.raw_inputs)
+
+
+class RepeatabilityFormulaTests(SimpleTestCase):
+    def m(self, **kw):
+        return TestMethod(code="x", name="x", standard_reference="x", unit="x", **kw)
+
+    def test_sediment_d473(self):
+        self.assertAlmostEqual(self.m(repeatability_limit=0.017, repeatability_slope=0.255).repeatability_at(0.10), 0.0425)
+
+    def test_conductivity_d2624_matches_table_1(self):
+        m = self.m(repeatability_slope=0.089, repeatability_power=0.879, report_step=1)
+        for level, table in ((100, 5), (500, 21), (1500, 55)):
+            self.assertAlmostEqual(m.repeatability_at(level), table, delta=0.15)
+        self.assertEqual(m.repeatability_at(5), 1)  # never tighter than one reporting step
+
+    def test_no_repeatability_set(self):
+        self.assertIsNone(self.m().repeatability_at(10))

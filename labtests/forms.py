@@ -1,6 +1,7 @@
 from django import forms
 
-from catalog.astm import (CALC_D86, CALC_D93, CALC_KF, CALC_TEMP, d86_correction, d93_correction, format_value,
+from catalog.astm import (CALC_D86, CALC_D93, CALC_D1298, CALC_KF, CALC_TEMP, DENSITY_RANGES, TABLE_NONE,
+                          TEMPERATURE_RANGE_C, d86_correction, d93_correction, d1298_density, format_value,
                           kf_mg_per_kg)
 from catalog.models import Instrument
 
@@ -110,6 +111,7 @@ class ResultEntryForm(forms.ModelForm):
         field.empty_label = "— not recorded —"
         field.label_from_instance = lambda i: f"{i.name} ({i.instrument_type})" if i.instrument_type else i.name
         self._method = sample_test.test_method if sample_test else None
+        self._fuel = sample_test.sample.fuel_type if sample_test else None
         if self._method is not None:
             self._setup_calculation_fields()
 
@@ -128,6 +130,15 @@ class ResultEntryForm(forms.ModelForm):
     sample_g = forms.FloatField(required=False, label="Sample mass (g)",
                                 help_text="Mass injected, by weighing the syringe before and after.")
     test_temperature_c = forms.FloatField(required=False, label="Test temperature (°C)")
+    hydrometer_base_c = forms.TypedChoiceField(
+        required=False, coerce=float, empty_value=15.0, initial="15", choices=[("15", "15 °C"), ("20", "20 °C")],
+        label="Hydrometer calibrated at", help_text="Reference temperature marked on the hydrometer (ISO 649 / ASTM E100).",
+    )
+    meniscus_correction = forms.FloatField(
+        required=False, label="Meniscus correction (kg/m³), opaque samples only",
+        help_text="With its sign, from ASTM D1298 Table 1 or the hydrometer certificate. Added to the reading. "
+                  "Leave blank for transparent samples.",
+    )
     confirm_value = forms.BooleanField(
         required=False, label="The value is correct (not a typing error)",
         help_text="Needed only when a result is outside the usual range for this test.",
@@ -137,7 +148,9 @@ class ResultEntryForm(forms.ModelForm):
         "pressure_kpa": {CALC_D86, CALC_D93},
         "water_ug": {CALC_KF},
         "sample_g": {CALC_KF},
-        "test_temperature_c": {CALC_TEMP},
+        "test_temperature_c": {CALC_TEMP, CALC_D1298},
+        "hydrometer_base_c": {CALC_D1298},
+        "meniscus_correction": {CALC_D1298},
     }
 
     def _setup_calculation_fields(self):
@@ -145,9 +158,22 @@ class ResultEntryForm(forms.ModelForm):
         for name, calcs in self.CALC_FIELDS.items():
             if calc not in calcs:
                 del self.fields[name]
-        if calc == CALC_TEMP:
+        if calc in (CALC_TEMP, CALC_D1298):
             self.fields["test_temperature_c"].required = True
             self.fields["test_temperature_c"].help_text = "Temperature of the sample when the reading was taken."
+        if calc == CALC_D1298:
+            ref = self._method.reference_temperature or 15
+            fuel = self._fuel
+            self.fields["value"].label = "Hydrometer reading"
+            if fuel is not None and fuel.density_table == TABLE_NONE:
+                self.fields["value"].label = "Density"
+                self.fields["value"].help_text = (f"{fuel.name} isn't covered by the ASTM D1250 tables: enter the density "
+                                                  f"already converted to {ref:g} °C.")
+                for name in ("hydrometer_base_c", "meniscus_correction"):
+                    del self.fields[name]
+            else:
+                self.fields["value"].help_text = (f"As read on the scale. The system corrects it for the hydrometer glass and "
+                                                  f"converts it to {ref:g} °C (ASTM D1250).")
         if calc == CALC_KF:
             self.fields["value"].help_text = ("Leave blank to calculate mg/kg from the water found and sample mass, "
                                               "or type the titrator's mg/kg result.")
@@ -157,16 +183,18 @@ class ResultEntryForm(forms.ModelForm):
         self.fields["replicate_values"].help_text = (
             "Optional: two or more readings separated by commas. The result is then their average; "
             "leave the box above blank.")
-        self.order_fields(["value", "pressure_kpa", "water_ug", "sample_g", "test_temperature_c", "replicate_values",
+        self.order_fields(["value", "pressure_kpa", "water_ug", "sample_g", "test_temperature_c", "hydrometer_base_c",
+                           "meniscus_correction", "replicate_values",
                            "confirm_value", "record_anyway", "override_reason", "instrument", "notes"])
         raw = (self.instance.raw_inputs or {}) if self.instance.pk else {}
         if raw and not self.is_bound:
             readings = raw.get("readings") or []
             # Show what the technician typed, not the corrected/rounded figure.
             self.initial["value"] = readings[0] if len(readings) == 1 and raw.get("water_ug") is None else None
-            for key in ("pressure_kpa", "water_ug", "sample_g", "test_temperature_c"):
+            for key in ("pressure_kpa", "water_ug", "sample_g", "test_temperature_c", "hydrometer_base_c",
+                        "meniscus_correction"):
                 if key in self.fields and raw.get(key) is not None:
-                    self.initial[key] = raw[key]
+                    self.initial[key] = f"{raw[key]:g}" if key == "hydrometer_base_c" else raw[key]
 
     def replicate_readings(self):
         raw = self.cleaned_data.get("replicate_values") or ""
@@ -243,6 +271,32 @@ class ResultEntryForm(forms.ModelForm):
                           standard="ASTM D86" if calc == CALC_D86 else "ASTM D93")
         if cleaned.get("test_temperature_c") is not None:
             inputs["test_temperature_c"] = cleaned["test_temperature_c"]
+
+        if calc == CALC_D1298 and "hydrometer_base_c" in self.fields:
+            t = cleaned.get("test_temperature_c")
+            if t is None:
+                return cleaned  # the required-field error is already shown
+            lo_t, hi_t = TEMPERATURE_RANGE_C
+            if not lo_t <= t <= hi_t:
+                self.add_error("test_temperature_c", f"The ASTM D1250 conversion covers {lo_t:g} to {hi_t:g} °C.")
+                return cleaned
+            base = cleaned.get("hydrometer_base_c") or 15.0
+            men = cleaned.get("meniscus_correction") or 0.0
+            ref = method.reference_temperature or 15.0
+            table = self._fuel.density_table if self._fuel else "B"
+            results = [d1298_density(r, t, base, ref, table, men) for r in readings]
+            rho15 = sum(x[1] for x in results) / len(results)
+            lo_d, hi_d = DENSITY_RANGES.get(table, (0, 1e9))
+            if not lo_d <= rho15 <= hi_d:
+                self.add_error("value", f"A density of {rho15:.1f} kg/m³ at 15 °C is outside the range of the "
+                                        f"ASTM D1250 table for this product ({lo_d:g}–{hi_d:g} kg/m³). "
+                                        "Check the reading and the product's conversion table.")
+                return cleaned
+            corrected = [x[0] for x in results]
+            inputs.update(hydrometer_base_c=base, reference_c=ref, table=table, density_15=round(rho15, 3),
+                          glass_corrected=round(sum(x[2] for x in results) / len(results), 3))
+            if men:
+                inputs["meniscus_correction"] = men
 
         raw = sum(corrected) / len(corrected)
         if len(corrected) >= 2:

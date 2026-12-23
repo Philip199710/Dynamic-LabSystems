@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db import models
 
-from .astm import CALC_CHOICES
+from .astm import CALC_CHOICES, DENSITY_TABLE_CHOICES, TABLE_PRODUCTS
 
 
 class FuelType(models.Model):
@@ -10,6 +10,10 @@ class FuelType(models.Model):
     name = models.CharField(max_length=100, unique=True)
     code = models.CharField(max_length=20, unique=True, help_text="Short code, e.g. GAS95, DIESEL, JETA1")
     description = models.TextField(blank=True)
+    density_table = models.CharField(
+        "Density conversion table", max_length=4, choices=DENSITY_TABLE_CHOICES, default=TABLE_PRODUCTS,
+        help_text="Which ASTM D1250 table converts this product's hydrometer density to the reference temperature.",
+    )
 
     class Meta:
         ordering = ["name"]
@@ -55,6 +59,10 @@ class TestMethod(models.Model):
         "Calculation on entry", max_length=20, blank=True, default="",
         choices=CALC_CHOICES,
         help_text="Correction the system applies to the technician's readings for this standard.",
+    )
+    reference_temperature = models.FloatField(
+        "Reference temperature (\u00b0C)", null=True, blank=True,
+        help_text="For density by hydrometer: the temperature the result is reported at, e.g. 15 or 20.",
     )
     uncertainty = models.FloatField(
         "Measurement uncertainty (±)", null=True, blank=True,
