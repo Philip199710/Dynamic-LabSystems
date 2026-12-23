@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Staff training · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Staff training</h1><p class="subtitle">Who is signed off to run each test. {% if lab.require_authorisation %}<strong>Only authorised staff can enter results.</strong>{% else %}Sign-off is recorded but not yet enforced; turn it on in Lab settings.{% endif %}</p></div></div>
+{% include "quality/_nav.html" with tab="training" %}
+<div class="tr-legend"><span class="tr-chip tr-authorised">Authorised</span><span class="tr-chip tr-training">In training</span><span class="tr-chip tr-suspended">Suspended</span><span class="tr-chip tr-none">Not trained</span>{% if can_manage %}<span class="muted">Click a cell to change it.</span>{% endif %}</div>
+<div class="card table-scroll">
+  <table class="tr-grid">
+    <thead><tr><th scope="col">Staff</th>{% for m in methods %}<th scope="col" class="tr-m"><span>{{ m.name }}</span></th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in grid %}
+    <tr><th scope="row">{{ row.user.get_full_name|default:row.user.username }}</th>
+      {% for cell in row.cells %}{% with c=cell.c %}
+      <td class="text-center">{% if can_manage %}<a class="tr-chip tr-{% if c %}{{ c.status|lower }}{% else %}none{% endif %}{% if c.review_overdue %} tr-review{% endif %}" href="{% url 'quality:training_edit' row.user.pk cell.method.pk %}" title="{{ cell.method.name }}: {% if c %}{{ c.get_status_display }}{% if c.review_due %}, review {{ c.review_due|date:'j M Y' }}{% endif %}{% else %}not trained{% endif %}">{% else %}<span class="tr-chip tr-{% if c %}{{ c.status|lower }}{% else %}none{% endif %}{% if c.review_overdue %} tr-review{% endif %}" title="{{ cell.method.name }}">{% endif %}{% if c.status == 'AUTHORISED' %}&#10003;{% elif c.status == 'TRAINING' %}T{% elif c.status == 'SUSPENDED' %}&times;{% else %}&middot;{% endif %}<span class="sr-only"> {{ cell.method.name }}: {% if c %}{{ c.get_status_display }}{% else %}not trained{% endif %}</span>{% if can_manage %}</a>{% else %}</span>{% endif %}</td>
+      {% endwith %}{% endfor %}
+    </tr>
+    {% empty %}<tr><td colspan="{{ methods|length|add:1 }}"><p class="empty">No staff logins in this lab yet.</p></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="help">A red outline means the sign-off's review date has passed.</p>
+{% endblock %}

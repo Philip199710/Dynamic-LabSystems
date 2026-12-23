@@ -29,6 +29,7 @@
         <a href="{% url 'labtests:my_worklist' %}">Worklist</a>
         <a href="{% url 'dashboard:analytics_index' %}">Analytics</a>
         <a href="{% url 'catalog:instrument_list' %}">Instruments</a>
+        <a href="{% url 'quality:hub' %}">Quality</a>
         <a href="{% url 'chat:home' %}">Team chat<span class="nav-badge" id="nav-chat-badge" {% if not CHAT_UNREAD %}hidden{% endif %}>{{ CHAT_UNREAD|default:0 }}</span></a>
         {% if perms.accounts.change_clientprofile %}<a href="{% url 'accounts:pending_clients' %}">Client approvals</a>{% endif %}
         {% if IS_DYNAMIC_ADMIN %}<a href="{% url 'dynamic_console' %}">Admin console</a>{% endif %}

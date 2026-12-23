@@ -11,6 +11,7 @@
       <summary class="btn secondary">Export to Excel</summary>
       <div class="export-pop">
         <a href="{% url 'samples:export_samples' %}?{{ keep }}">These samples <span class="muted">(one row per sample)</span></a>
+        <a href="{% url 'samples:labels' %}?ids={% for s in samples %}{{ s.pk }}{% if not forloop.last %},{% endif %}{% endfor %}" target="_blank" rel="noopener">Print labels for this page <span class="muted">(QR codes)</span></a>
         <form method="get" action="{% url 'samples:export_results' %}" class="export-range">
           <p>All test results <span class="muted">(one row per result)</span></p>
           <label>From <input type="date" name="from"></label>
@@ -20,6 +21,7 @@
         <p class="muted export-note">CSV files open directly in Excel.</p>
       </div>
     </details>
+    <a href="{% url 'samples:disposal' %}" class="btn secondary">Disposal due</a>
     <a href="{% url 'samples:create' %}" class="btn">+ Register sample</a>
   </div>
 </div>

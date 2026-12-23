@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Disposal due · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Retained samples due for disposal</h1><p class="subtitle">Samples whose keep-until date has passed. Tick the ones you've disposed of and confirm. The record and its history are kept.</p></div>
+  <a class="btn secondary" href="{% url 'samples:list' %}">All samples</a></div>
+<form method="post" class="card">{% csrf_token %}
+  {% if due %}
+  <table>
+    <thead><tr><th scope="col"><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('input[name=ids]').forEach(c=>c.checked=this.checked)"></th><th scope="col">Sample</th><th scope="col">Product</th><th scope="col">Stored</th><th scope="col">Received</th><th scope="col">Keep until</th></tr></thead>
+    <tbody>
+    {% for s in due %}<tr><td><input type="checkbox" name="ids" value="{{ s.pk }}" aria-label="Dispose {{ s.sample_id }}"></td><td><a href="{% url 'samples:detail' s.pk %}" class="id-link">{{ s.sample_id }}</a></td><td>{{ s.fuel_type.name }}</td><td>{{ s.storage_location|default:"—" }}</td><td>{{ s.date_received|date:"j M Y" }}</td><td class="wl-due is-late">{{ s.retain_until|date:"j M Y" }}<small>{{ s.retain_until|timesince:today }} ago</small></td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <div class="form-actions"><button class="btn" type="submit" onclick="return confirm('Mark the ticked samples as disposed?')">Mark ticked samples disposed</button></div>
+  {% else %}<p class="empty">Nothing is due for disposal.</p>{% endif %}
+</form>
+{% if soon %}
+<div class="card"><p class="section-title">Due in the next 14 days</p>
+  <table class="compact"><tbody>{% for s in soon %}<tr><td><a href="{% url 'samples:detail' s.pk %}" class="id-link">{{ s.sample_id }}</a></td><td>{{ s.fuel_type.name }}</td><td>{{ s.storage_location|default:"—" }}</td><td>{{ s.retain_until|date:"j M Y" }}</td></tr>{% endfor %}</tbody></table>
+</div>
+{% endif %}
+{% endblock %}

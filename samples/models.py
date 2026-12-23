@@ -67,6 +67,9 @@ class Sample(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="samples_received"
     )
     storage_location = models.CharField(max_length=100, blank=True)
+    retain_until = models.DateField(
+        null=True, blank=True, help_text="Keep the retained sample until this date; after it, it's due for disposal"
+    )
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_RECEIVED)
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -81,7 +84,17 @@ class Sample(models.Model):
     def save(self, *args, **kwargs):
         if not self.sample_id:
             self.sample_id = self._generate_sample_id()
+        if self.retain_until is None and self.date_received:
+            days = self.lab.retention_days if self.lab_id and self.lab else 90
+            self.retain_until = self.date_received + timezone.timedelta(days=days)
         super().save(*args, **kwargs)
+
+    @property
+    def disposal_due(self):
+        """Retention period over and the sample hasn't been disposed of yet."""
+        return bool(
+            self.retain_until and self.retain_until <= timezone.localdate() and self.status != self.STATUS_DISPOSED
+        )
 
     def _generate_sample_id(self):
         year = timezone.localdate().year

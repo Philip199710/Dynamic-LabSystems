@@ -25,6 +25,19 @@ class TestMethod(models.Model):
     unit = models.CharField(max_length=30, help_text="e.g. °C, kg/m³, mg/kg, kPa, mm²/s")
     description = models.TextField(blank=True)
     active = models.BooleanField(default=True)
+    repeatability_limit = models.FloatField(
+        "Repeatability limit (r)", null=True, blank=True,
+        help_text="Largest allowed difference between duplicate readings by the same analyst, in the test's unit "
+                  "(from the standard's precision section). Leave blank if the method has none.",
+    )
+    uncertainty = models.FloatField(
+        "Measurement uncertainty (±)", null=True, blank=True,
+        help_text="Expanded uncertainty U, in the test's unit. Printed on certificates as result ± U.",
+    )
+    uncertainty_basis = models.CharField(
+        max_length=80, blank=True, default="k = 2, approx. 95% confidence",
+        help_text="How U was stated, e.g. k = 2, approx. 95% confidence",
+    )
 
     class Meta:
         ordering = ["name"]
@@ -65,6 +78,10 @@ class SpecLimit(models.Model):
         if self.max_value is not None and value > self.max_value:
             return False
         return True
+
+    @property
+    def has_bounds(self):
+        return self.min_value is not None or self.max_value is not None
 
     def range_display(self):
         if self.min_value is not None and self.max_value is not None:
@@ -173,3 +190,60 @@ class CalibrationRecord(models.Model):
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
         self.instrument.sync_calibration_cache()
+
+
+class TestPackage(models.Model):
+    """A named set of tests assigned together, e.g. "EN 590 diesel full spec"."""
+
+    lab = models.ForeignKey("labs.Lab", on_delete=models.CASCADE, null=True, blank=True, related_name="test_packages")
+    name = models.CharField(max_length=120)
+    fuel_type = models.ForeignKey(
+        FuelType, on_delete=models.SET_NULL, null=True, blank=True, related_name="test_packages",
+        help_text="Leave blank if the package suits any product.",
+    )
+    description = models.CharField(max_length=250, blank=True)
+    methods = models.ManyToManyField(TestMethod, related_name="packages")
+    default_due_days = models.PositiveIntegerField(
+        default=3, help_text="Tests from this package are due this many days after they're assigned."
+    )
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class MaintenanceRecord(models.Model):
+    """Routine maintenance, repairs and checks on an instrument (separate from calibration)."""
+
+    KIND_PREVENTIVE = "PREVENTIVE"
+    KIND_REPAIR = "REPAIR"
+    KIND_CHECK = "CHECK"
+    KIND_CLEANING = "CLEANING"
+    KIND_CHOICES = [
+        (KIND_PREVENTIVE, "Preventive maintenance"),
+        (KIND_REPAIR, "Repair / breakdown"),
+        (KIND_CHECK, "Performance check"),
+        (KIND_CLEANING, "Cleaning"),
+    ]
+
+    instrument = models.ForeignKey(Instrument, on_delete=models.CASCADE, related_name="maintenance_records")
+    kind = models.CharField(max_length=12, choices=KIND_CHOICES, default=KIND_PREVENTIVE)
+    performed_at = models.DateField()
+    description = models.TextField(help_text="What was done, parts replaced, findings")
+    performed_by = models.CharField(max_length=120, blank=True, help_text="Person or service company")
+    next_due_date = models.DateField(null=True, blank=True, help_text="When the next maintenance of this kind is due")
+    out_of_service = models.BooleanField(
+        default=False, help_text="Tick if the instrument was unusable (results during this time should be reviewed)"
+    )
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-performed_at", "-created_at"]
+
+    def __str__(self):
+        return f"{self.instrument} · {self.get_kind_display()} · {self.performed_at}"

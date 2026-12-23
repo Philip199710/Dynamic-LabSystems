@@ -87,6 +87,9 @@ class TestResult(models.Model):
     replicate_values = models.CharField(
         max_length=200, blank=True, help_text="Optional comma-separated replicate readings, e.g. 0.812, 0.814, 0.813"
     )
+    repeatability_exceeded = models.BooleanField(
+        default=False, help_text="Replicates differed by more than the method's repeatability limit and were recorded anyway"
+    )
     instrument = models.ForeignKey(
         Instrument,
         on_delete=models.SET_NULL,
@@ -180,3 +183,21 @@ class TestResult(models.Model):
             )
         sample_test.sample.recompute_status()
         return self
+
+
+def apply_package(sample, package, actor, assigned_to=None, due_date=None):
+    """Assign every test in a package to a sample (skipping ones already on it). Returns the new SampleTests."""
+    from django.utils import timezone
+
+    due = due_date or (timezone.localdate() + timezone.timedelta(days=package.default_due_days))
+    existing = set(sample.tests.values_list("test_method_id", flat=True))
+    created = []
+    for method in package.methods.filter(active=True):
+        if method.id in existing:
+            continue
+        created.append(SampleTest.objects.create(sample=sample, test_method=method, assigned_to=assigned_to, due_date=due))
+    if created:
+        sample.log(actor, f"Test package assigned: {package.name}",
+                   notes=", ".join(t.test_method.name for t in created) + f" · due {due}")
+        sample.recompute_status()
+    return created

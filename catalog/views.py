@@ -21,7 +21,26 @@ def instrument_detail(request, pk):
     instrument = get_object_or_404(scoped(Instrument.objects, request), pk=pk)
     records = instrument.calibration_records.select_related("performed_by").all()
 
-    if request.method == "POST":
+    from quality.forms import MaintenanceForm
+
+    mform = MaintenanceForm(initial={"performed_at": timezone.localdate()}, prefix="mt")
+    if request.method == "POST" and "maintenance" in request.POST:
+        if not request.user.has_perm("catalog.add_maintenancerecord"):
+            messages.error(request, "You don't have permission to log maintenance.")
+            return redirect("catalog:instrument_detail", pk=pk)
+        mform = MaintenanceForm(request.POST, prefix="mt")
+        if mform.is_valid():
+            rec = mform.save(commit=False)
+            rec.instrument, rec.recorded_by = instrument, request.user
+            rec.save()
+            if rec.out_of_service and instrument.status != Instrument.STATUS_OUT_OF_SERVICE:
+                messages.warning(request, f"{rec.get_kind_display()} logged. {instrument.name} was marked unusable for this "
+                                          "period: review results entered with it, and log a problem if any are affected.")
+            else:
+                messages.success(request, f"{rec.get_kind_display()} logged for {instrument.name}.")
+            return redirect("catalog:instrument_detail", pk=pk)
+        form = CalibrationRecordForm(initial={"performed_at": timezone.localdate()})
+    elif request.method == "POST":
         if not request.user.has_perm("catalog.add_calibrationrecord"):
             messages.error(request, "You don't have permission to record a calibration.")
             return redirect("catalog:instrument_detail", pk=pk)
@@ -55,5 +74,7 @@ def instrument_detail(request, pk):
             "form": form,
             "results_using": results_using,
             "results_count": instrument.test_results.count(),
+            "mform": mform,
+            "maintenance": instrument.maintenance_records.select_related("recorded_by")[:30],
         },
     )

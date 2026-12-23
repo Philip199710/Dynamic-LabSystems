@@ -10,7 +10,9 @@
       {% if sample.client %} &middot; requested by {{ sample.client.name }}{% endif %}
     </p>
   </div>
-  <div style="display:flex;gap:.5rem;">
+  <div class="page-actions">
+    <a href="{% url 'samples:label' sample.pk %}" class="btn secondary" target="_blank" rel="noopener">Print label</a>
+    {% if perms.quality.add_nonconformity %}<a href="{% url 'quality:nc_new' %}?sample={{ sample.pk }}" class="btn secondary">Log a problem</a>{% endif %}
     {% if sample.status == "COMPLETE" %}
       {% if sample.certificate %}
       <a href="{% url 'reports:coa_pdf' sample.pk %}" class="btn">Download Certificate (PDF)</a>
@@ -51,6 +53,7 @@
       <tr><td class="muted">Origin</td><td>{{ sample.origin|default:"—" }}</td></tr>
       <tr><td class="muted">Destination port</td><td>{{ sample.destination_port|default:"—" }}</td></tr>
       <tr><td class="muted">Storage location</td><td>{{ sample.storage_location|default:"—" }}</td></tr>
+      <tr><td class="muted">Keep until</td><td>{{ sample.retain_until|date:"j M Y"|default:"—" }}{% if sample.disposal_due %} <span class="badge fail">due for disposal</span>{% endif %}</td></tr>
       <tr><td class="muted">Received by</td><td>{{ sample.received_by.get_username|default:"—" }}</td></tr>
       <tr><td class="muted">Client portal</td><td>{% if sample.client %}{{ sample.client.name }}{% else %}<span class="muted">not linked</span>{% endif %}</td></tr>
       <tr><td class="muted">Certificate</td><td>{% if sample.certificate %}{{ sample.certificate.certificate_number }} <span class="muted">— issued {{ sample.certificate.issued_at|date:"j M Y, H:i" }} by {{ sample.certificate.issued_by.get_username|default:"—" }}</span>{% else %}<span class="muted">not yet issued</span>{% endif %}</td></tr>
@@ -74,6 +77,19 @@
       <button type="submit" class="btn">Confirm intake</button>
     </form>
     {% else %}
+    {% if packages %}
+    <div class="section-title">Assign a test package</div>
+    <form method="post" action="{% url 'labtests:assign_package' sample.pk %}" class="pkg-assign">
+      {% csrf_token %}
+      <label class="sr-only" for="pkg">Test package</label>
+      <select id="pkg" name="package" required>
+        <option value="">Choose a package…</option>
+        {% for p in packages %}<option value="{{ p.pk }}">{{ p.name }} ({{ p.methods.all|length }} tests)</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn">Assign all</button>
+    </form>
+    <p class="help" style="margin:.35rem 0 1.1rem;">Tests already on this sample are skipped. Due in each package's standard number of days.</p>
+    {% endif %}
     <div class="section-title">Assign a test</div>
     {% if available_methods %}
     <form method="post" action="{% url 'labtests:assign' sample.pk %}">

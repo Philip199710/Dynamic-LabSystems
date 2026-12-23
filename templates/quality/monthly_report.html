@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Monthly report {{ start|date:"F Y" }} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Monthly report · {{ start|date:"F Y" }}</h1><p class="subtitle">{{ lab.name }} · {{ start|date:"j M" }} – {{ end|date:"j M Y" }} · compared with the month before</p></div>
+  <div class="page-actions no-print">
+    <form method="get"><label class="sr-only" for="month">Month</label><select id="month" name="month" onchange="this.form.submit()">{% for m in months %}<option value="{{ m|date:'Y-m' }}"{% if m == start %} selected{% endif %}>{{ m|date:"F Y" }}</option>{% endfor %}</select></form>
+    <button class="btn secondary" type="button" onclick="window.print()">Print or save as PDF</button>
+  </div></div>
+<div class="no-print">{% include "quality/_nav.html" with tab="report" %}</div>
+
+<div class="mr-kpis">
+  {% include "quality/_kpi.html" with label="Samples received" now=cur.received before=prev.received %}
+  {% include "quality/_kpi.html" with label="Certificates issued" now=cur.certificates before=prev.certificates %}
+  {% include "quality/_kpi.html" with label="Results entered" now=cur.results before=prev.results %}
+  {% include "quality/_kpi.html" with label="Out of specification" now=cur.out_of_spec before=prev.out_of_spec suffix=cur.oos_rate lower_better=1 %}
+  {% include "quality/_kpi.html" with label="Typical turnaround (days)" now=cur.tat_median before=prev.tat_median lower_better=1 %}
+  {% include "quality/_kpi.html" with label="9 in 10 done within (days)" now=cur.tat_p90 before=prev.tat_p90 lower_better=1 %}
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <p class="section-title">Busiest tests</p>
+    {% for t in cur.top_tests %}
+    <div class="mr-bar"><span class="mr-name">{{ t.name }}</span><span class="mr-track"><i style="width: {% widthratio t.n max_test 100 %}%"></i></span><span class="mr-n">{{ t.n }}{% if t.out %} <em>{{ t.out }} out</em>{% endif %}</span></div>
+    {% empty %}<p class="empty">No results entered this month.</p>{% endfor %}
+  </div>
+  <div class="card">
+    <p class="section-title">Samples by product</p>
+    <table class="compact"><tbody>{% for f in cur.by_fuel %}<tr><td>{{ f.fuel_type__name }}</td><td class="text-right"><strong>{{ f.n }}</strong></td></tr>{% empty %}<tr><td><p class="empty">No samples received.</p></td></tr>{% endfor %}</tbody></table>
+  </div>
+</div>
+
+<div class="grid cols-3">
+  <div class="card mr-block"><p class="section-title">Quality control</p>
+    <p><strong>{{ cur.qc_runs }}</strong> QC run{{ cur.qc_runs|pluralize }}</p>
+    <p class="{% if cur.qc_out %}mr-bad{% endif %}"><strong>{{ cur.qc_out }}</strong> out of control · <strong>{{ cur.qc_warn }}</strong> warning{{ cur.qc_warn|pluralize }}</p></div>
+  <div class="card mr-block"><p class="section-title">Problems &amp; complaints</p>
+    <p><strong>{{ cur.nc_raised }}</strong> raised ({{ cur.complaints }} complaint{{ cur.complaints|pluralize }}) · <strong>{{ cur.nc_closed }}</strong> closed</p>
+    <p class="{% if cur.nc_open_now %}mr-warn{% endif %}"><strong>{{ cur.nc_open_now }}</strong> open today</p></div>
+  <div class="card mr-block"><p class="section-title">Equipment</p>
+    <p><strong>{{ cur.calibrations }}</strong> instrument{{ cur.calibrations|pluralize }} calibrated · <strong>{{ cur.maintenance }}</strong> maintenance job{{ cur.maintenance|pluralize }}</p>
+    <p class="{% if cur.cal_overdue_now %}mr-bad{% endif %}"><strong>{{ cur.cal_overdue_now }}</strong> calibration{{ cur.cal_overdue_now|pluralize }} overdue today</p></div>
+</div>
+<p class="help">Generated {{ generated_at|date:"j M Y, H:i" }}. Open tests today: {{ cur.open_tests_now }}. Samples disposed this month: {{ cur.disposed }}.</p>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>{{ title }}</h1>{% if intro %}<p class="subtitle">{{ intro }}</p>{% endif %}</div>
+  <a class="btn secondary" href="{% url back %}">Back</a></div>
+<div class="card">
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    {% include "partials/fields.html" %}
+    <div class="form-actions"><button class="btn" type="submit">Save</button> <a class="btn secondary" href="{% url back %}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

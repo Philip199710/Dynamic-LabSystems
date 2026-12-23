@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{% if nc %}{{ nc.number }}{% else %}Log a problem{% endif %} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>{% if nc %}{{ nc.number }} · {{ nc.title }}{% else %}Log a problem{% endif %}</h1>
+  <p class="subtitle">{% if nc %}Raised {{ nc.raised_at|date:"j M Y" }} by {{ nc.raised_by.get_full_name|default:nc.raised_by.username|default:"—" }}{% if nc.closed_at %} · closed {{ nc.closed_at|date:"j M Y" }} by {{ nc.closed_by.get_full_name|default:nc.closed_by.username }}{% endif %}{% else %}Record what went wrong. The owner then fills in the cause and the action, and Lab Manager or QA closes it once the fix is confirmed to work.{% endif %}</p></div>
+  <a class="btn secondary" href="{% url 'quality:nc_list' %}">Back</a></div>
+<form method="post" class="card">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+  <p class="section-title">1 · What happened</p>
+  <div class="form-grid">{% for f in form %}{% if f.name in "kind severity title description sample instrument client" %}{% include "quality/_field.html" %}{% endif %}{% endfor %}</div>
+  <p class="section-title" style="margin-top:1rem;">2 · Fix, cause and action</p>
+  <div class="form-grid">{% for f in form %}{% if f.name in "correction root_cause corrective_action owner due_date" %}{% include "quality/_field.html" %}{% endif %}{% endfor %}</div>
+  <p class="section-title" style="margin-top:1rem;">3 · Close out</p>
+  <div class="form-grid">{% for f in form %}{% if f.name in "status effectiveness" %}{% include "quality/_field.html" %}{% endif %}{% endfor %}</div>
+  <div class="form-actions"><button class="btn" type="submit">Save</button> <a class="btn secondary" href="{% url 'quality:nc_list' %}">Cancel</a></div>
+</form>
+{% endblock %}

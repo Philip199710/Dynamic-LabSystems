@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Quality · {{ SITE_NAME }}{% endblock %}
+{% load qnum %}{% block content %}
+<div class="page-header"><div><h1>Quality</h1><p class="subtitle">QC checks, problems, training, stock and equipment for {{ lab.name }}: what needs attention today.</p></div></div>
+{% include "quality/_nav.html" with tab="hub" %}
+
+<div class="q-cards">
+  <a class="q-card {% if qc_out %}is-red{% elif qc_due %}is-amber{% else %}is-green{% endif %}" href="{% url 'quality:qc_list' %}">
+    <span class="q-l">QC checks</span>
+    <strong>{% if qc_out %}{{ qc_out|length }} out of control{% elif qc_due %}{{ qc_due|length }} due to run{% elif materials %}All in control{% else %}None set up{% endif %}</strong>
+    <span class="q-s">{{ materials|length }} active check sample{{ materials|length|pluralize }}</span>
+  </a>
+  <a class="q-card {% if nc_overdue %}is-red{% elif nc_open %}is-amber{% else %}is-green{% endif %}" href="{% url 'quality:nc_list' %}">
+    <span class="q-l">Problems &amp; actions</span>
+    <strong>{{ nc_open }} open</strong>
+    <span class="q-s">{% if nc_overdue %}{{ nc_overdue }} past due date{% else %}none overdue{% endif %}</span>
+  </a>
+  <a class="q-card {% if reviews_due %}is-amber{% else %}is-green{% endif %}" href="{% url 'quality:training' %}">
+    <span class="q-l">Staff training</span>
+    <strong>{% if reviews_due %}{{ reviews_due }} review{{ reviews_due|pluralize }} due{% else %}Up to date{% endif %}</strong>
+    <span class="q-s">{% if lab.require_authorisation %}Only authorised staff can enter results{% else %}Sign-off not enforced yet{% endif %}</span>
+  </a>
+  <a class="q-card {% if stock_alerts %}is-amber{% else %}is-green{% endif %}" href="{% url 'quality:stock_list' %}">
+    <span class="q-l">Stock</span>
+    <strong>{% if stock_alerts %}{{ stock_alerts|length }} need{{ stock_alerts|length|pluralize:"s," }} attention{% else %}All fine{% endif %}</strong>
+    <span class="q-s">Expired, expiring within 30 days, or low</span>
+  </a>
+  <a class="q-card {% if maint_due %}is-amber{% else %}is-green{% endif %}" href="{% url 'catalog:instrument_list' %}">
+    <span class="q-l">Equipment maintenance</span>
+    <strong>{% if maint_due %}{{ maint_due|length }} due within 14 days{% else %}Nothing due{% endif %}</strong>
+    <span class="q-s">Logged on each instrument's page</span>
+  </a>
+  <a class="q-card {% if disposal_due %}is-amber{% else %}is-green{% endif %}" href="{% url 'samples:disposal' %}">
+    <span class="q-l">Retained samples</span>
+    <strong>{% if disposal_due %}{{ disposal_due }} due for disposal{% else %}None due{% endif %}</strong>
+    <span class="q-s">Kept {{ lab.retention_days }} days after receipt</span>
+  </a>
+</div>
+
+<div class="grid cols-2" style="margin-top:1rem;">
+  <div class="card">
+    <p class="section-title">Needs attention</p>
+    <ul class="q-list">
+      {% for m in qc_out %}<li class="is-red"><a href="{% url 'quality:qc_detail' m.pk %}">{{ m.test_method.name }} QC out of control</a><span>{{ m.last_run.rule }}</span></li>{% endfor %}
+      {% for m in qc_due %}{% if m not in qc_out %}<li class="is-amber"><a href="{% url 'quality:qc_detail' m.pk %}">Run QC: {{ m.name }}</a><span>{% if m.last_run %}last run {{ m.last_run.run_at|timesince }} ago{% else %}never run{% endif %}</span></li>{% endif %}{% endfor %}
+      {% for s in stock_alerts %}<li class="{% if s.state == 'expired' %}is-red{% else %}is-amber{% endif %}"><a href="{% url 'quality:stock_detail' s.pk %}">{{ s.name }}</a><span>{% if s.state == 'expired' %}expired {{ s.expiry_date|date:"j M Y" }}{% elif s.state == 'expiring' %}expires {{ s.expiry_date|date:"j M Y" }}{% else %}low: {{ s.quantity|num:3 }} {{ s.unit }} left{% endif %}</span></li>{% endfor %}
+      {% for m in maint_due %}<li class="is-amber"><a href="{% url 'catalog:instrument_detail' m.instrument_id %}">{{ m.instrument.name }}</a><span>{{ m.get_kind_display }} due {{ m.next_due_date|date:"j M Y" }}</span></li>{% endfor %}
+      {% if not qc_out and not qc_due and not stock_alerts and not maint_due %}<li class="is-green"><span>Nothing needs attention right now.</span></li>{% endif %}
+    </ul>
+  </div>
+  <div class="card">
+    <p class="section-title">Quick actions</p>
+    <div class="q-actions">
+      {% if perms.quality.add_nonconformity %}<a class="btn secondary" href="{% url 'quality:nc_new' %}">Log a problem or complaint</a>{% endif %}
+      {% if can_manage %}<a class="btn secondary" href="{% url 'quality:qc_new' %}">Add a QC check sample</a>{% endif %}
+      {% if perms.quality.add_stockitem %}<a class="btn secondary" href="{% url 'quality:stock_new' %}">Add a stock item</a>{% endif %}
+      {% if perms.catalog.add_testpackage %}<a class="btn secondary" href="{% url 'quality:package_new' %}">Create a test package</a>{% endif %}
+      <a class="btn secondary" href="{% url 'quality:monthly_report' %}">This month's report</a>
+    </div>
+    <p class="help" style="margin-top:1rem;">{{ packages }} test package{{ packages|pluralize }} available for assigning tests.</p>
+  </div>
+</div>
+{% endblock %}

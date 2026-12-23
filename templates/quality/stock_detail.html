@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ item.name }} · Stock · {{ SITE_NAME }}{% endblock %}
+{% load qnum %}{% block content %}
+<div class="page-header"><div><h1>{{ item.name }}</h1><p class="subtitle">{{ item.get_category_display }}{% if item.lot_number %} · lot {{ item.lot_number }}{% endif %}{% if item.supplier %} · {{ item.supplier }}{% endif %}{% if item.catalogue_number %} · cat. {{ item.catalogue_number }}{% endif %}</p></div>
+  <div class="page-actions">{% if can_manage %}<a class="btn secondary" href="{% url 'quality:stock_edit' item.pk %}">Edit</a>{% endif %}<a class="btn secondary" href="{% url 'quality:stock_list' %}">All stock</a></div></div>
+{% include "quality/_nav.html" with tab="stock" %}
+<div class="grid cols-2">
+  <div class="card">
+    <div class="st-big"><span class="st-pill st-{{ item.state }}">{% if item.state == 'expired' %}Expired{% elif item.state == 'expiring' %}Expiring soon{% elif item.state == 'low' %}Low stock{% else %}OK{% endif %}</span>
+      <strong>{{ item.quantity|num:3 }} {{ item.unit }}</strong><span class="muted">in stock{% if item.reorder_level %} · reorder at {{ item.reorder_level|num:3 }}{% endif %}</span></div>
+    <table class="compact kv-table">
+      <tr><th scope="row">Expires</th><td>{{ item.expiry_date|date:"j M Y"|default:"—" }}</td></tr>
+      <tr><th scope="row">Received</th><td>{{ item.received_on|date:"j M Y"|default:"—" }}</td></tr>
+      <tr><th scope="row">Opened</th><td>{{ item.opened_on|date:"j M Y"|default:"—" }}</td></tr>
+      <tr><th scope="row">Stored</th><td>{{ item.location|default:"—" }}</td></tr>
+      <tr><th scope="row">Certificate</th><td>{{ item.certificate_ref|default:"—" }}</td></tr>
+      {% if item.notes %}<tr><th scope="row">Notes</th><td>{{ item.notes|linebreaksbr }}</td></tr>{% endif %}
+    </table>
+  </div>
+  <div class="card">
+    <p class="section-title">Record use or delivery</p>
+    {% if perms.quality.add_stockmovement %}
+    <form method="post">{% csrf_token %}{% include "partials/fields.html" %}<button class="btn" type="submit">Save</button></form>
+    {% else %}<p class="muted">You can view stock but not change it.</p>{% endif %}
+  </div>
+</div>
+<div class="card">
+  <p class="section-title">History</p>
+  <table class="compact"><thead><tr><th scope="col">When</th><th scope="col" class="text-right">Change</th><th scope="col">Reason</th><th scope="col">By</th></tr></thead><tbody>
+  {% for mv in moves %}<tr><td>{{ mv.at|date:"j M Y H:i" }}</td><td class="text-right mono {% if mv.change < 0 %}st-neg{% else %}st-pos{% endif %}">{% if mv.change > 0 %}+{% endif %}{{ mv.change|num:3 }} {{ item.unit }}</td><td>{{ mv.reason }}</td><td>{{ mv.by.get_full_name|default:mv.by.username|default:"—" }}</td></tr>
+  {% empty %}<tr><td colspan="4"><p class="empty">No movements yet.</p></td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% endblock %}

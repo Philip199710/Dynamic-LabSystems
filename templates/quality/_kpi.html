@@ -1,0 +1,5 @@
+<div class="mr-kpi">
+  <span class="mr-l">{{ label }}</span>
+  <strong>{% if now is None %}—{% else %}{{ now|floatformat:"-1" }}{% endif %}{% if suffix is not None and suffix != "" %}<small> · {{ suffix }}%</small>{% endif %}</strong>
+  <span class="mr-s">{% if before is None or now is None %}no comparison{% elif now == before %}same as last month{% elif now > before %}<em class="{% if lower_better %}down{% else %}up{% endif %}">&#9650; {{ now|floatformat:"-1" }} vs {{ before|floatformat:"-1" }}</em> last month{% else %}<em class="{% if lower_better %}up{% else %}down{% endif %}">&#9660; {{ now|floatformat:"-1" }} vs {{ before|floatformat:"-1" }}</em> last month{% endif %}</span>
+</div>

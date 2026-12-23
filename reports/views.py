@@ -20,12 +20,25 @@ from .charts import build_trend_charts
 from .models import Certificate
 
 
-def _logo_data_uri():
-    logo_path = settings.BASE_DIR / "static" / "img" / "logo.png"
+def _num(value, decimals=None):
+    """Show a measured value without float noise: 925.65, 40.0, 0.0012."""
+    if value is None:
+        return ""
+    if decimals is not None:
+        return f"{value:.{decimals}f}"
+    text = f"{value:.6f}".rstrip("0")
+    return text + "0" if text.endswith(".") else text
+
+
+def _decimals(value):
+    text = _num(value)
+    return len(text.split(".", 1)[1]) if "." in text else 0
+
+
+def _png_data_uri(path):
     try:
-        with open(logo_path, "rb") as f:
-            encoded = base64.b64encode(f.read()).decode("ascii")
-        return f"data:image/png;base64,{encoded}"
+        with open(path, "rb") as f:
+            return "data:image/png;base64," + base64.b64encode(f.read()).decode("ascii")
     except FileNotFoundError:
         return ""
 
@@ -37,31 +50,77 @@ def coa_context(sample):
     views in accounts.views, so both render the exact same certificate.
     """
     tests = prime_spec_limits(
-        sample.tests.select_related("sample", "test_method", "assigned_to", "testresult", "testresult__instrument").all()
+        sample.tests.select_related("sample", "test_method", "assigned_to", "testresult", "testresult__instrument",
+                                    "testresult__entered_by").all()
     )
     rows = []
+    testers, tested_dates = [], []
     for t in tests:
         result = t.result
         limit = t.spec_limit
-        rows.append(
-            {
-                "test_method": t.test_method,
-                "result": result,
-                "limit": limit,
-                "verdict": result.pass_fail if result else None,
-                "instrument": result.instrument if result else None,
-                "instrument_in_calibration": result.instrument_in_calibration if result else None,
-            }
-        )
+        method = t.test_method
+        u = method.uncertainty
+        row = {
+            "test_method": method,
+            "result": result,
+            "limit": limit,
+            "verdict": result.pass_fail if result else None,
+            "instrument": result.instrument if result else None,
+            "instrument_in_calibration": result.instrument_in_calibration if result else None,
+            "value_display": "",
+            "uncertainty_display": "",
+        }
+        if result:
+            # Report the uncertainty to sensible precision and the result to match it.
+            if u:
+                u_dec = min(4, max(_decimals(u), 0))
+                row["uncertainty_display"] = _num(u, u_dec)
+                row["value_display"] = _num(result.value, max(u_dec, 0))
+            else:
+                row["value_display"] = _num(result.value)
+            if result.entered_by:
+                name = result.entered_by.get_full_name() or result.entered_by.get_username()
+                if name not in testers:
+                    testers.append(name)
+            if result.entered_at:
+                tested_dates.append(timezone.localtime(result.entered_at).date())
+        rows.append(row)
     rows = build_trend_charts(rows)
+
+    with_result = [r for r in rows if r["result"]]
+    summary = {
+        "within": sum(1 for r in with_result if r["verdict"] is True),
+        "out": sum(1 for r in with_result if r["verdict"] is False),
+        "reported": sum(1 for r in with_result if r["verdict"] is None),
+        "pending": sum(1 for r in rows if not r["result"]),
+    }
+    charted = [r for r in rows if r.get("chart")]
+    chart_pairs = [charted[i:i + 2] + [None] * (2 - len(charted[i:i + 2])) for i in range(0, len(charted), 2)]
+
+    certificate = getattr(sample, "certificate", None)
+    issuer = certificate.issued_by if certificate else None
+    lab = sample.lab
+    bases = {r["test_method"].uncertainty_basis for r in rows if r["uncertainty_display"]}
     return {
         "sample": sample,
         "rows": rows,
-        "has_trend_charts": any(row["chart"] for row in rows),
-        "certificate": getattr(sample, "certificate", None),
+        "summary": summary,
+        "has_trend_charts": bool(charted),
+        "chart_pairs": chart_pairs,
+        "certificate": certificate,
+        "issuer_name": (issuer.get_full_name() or issuer.get_username()) if issuer else "",
+        "issuer_role": ", ".join(g.name for g in issuer.groups.exclude(name="Dynamic Admin")) if issuer else "",
+        "testers": testers,
+        "tested_from": min(tested_dates) if tested_dates else None,
+        "tested_to": max(tested_dates) if tested_dates else None,
+        "any_uncertainty": any(r["uncertainty_display"] for r in rows),
+        "uncertainty_basis": "; ".join(sorted(b for b in bases if b)) or "k = 2, approx. 95% confidence",
         "generated_at": timezone.localtime(),
         "site_name": settings.SITE_NAME,
-        "logo_data_uri": _logo_data_uri(),
+        "lab": lab,
+        "lab_name": lab.name if lab else settings.SITE_NAME,
+        "logo_data_uri": (lab.logo_data_uri if lab and lab.logo_data else "")
+        or _png_data_uri(settings.BASE_DIR / "static" / "img" / "lab-mark-256.png"),
     }
 
 
@@ -73,6 +132,9 @@ def _pdf_safe_html(html):
     """
     for symbol, word in (("\u2265", "min"), ("\u2264", "max")):
         html = html.replace(symbol + " ", word + " ").replace(symbol, word + " ")
+    # Nor superscript digits: kg/m³ would print as "kg/m". Use real superscripts.
+    for symbol, digit in (("\u00b3", "3"), ("\u00b2", "2"), ("\u00b9", "1")):
+        html = html.replace(symbol, f"<sup>{digit}</sup>")
     return html
 
 

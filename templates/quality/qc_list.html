@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}QC checks · {{ SITE_NAME }}{% endblock %}
+{% load qnum %}{% block content %}
+<div class="page-header"><div><h1>QC checks</h1><p class="subtitle">Check samples with a known value, run regularly to prove each test is working before results go out.</p></div>
+  {% if can_manage %}<a class="btn" href="{% url 'quality:qc_new' %}">+ Add check sample</a>{% endif %}</div>
+{% include "quality/_nav.html" with tab="qc" %}
+<div class="card">
+  <table>
+    <thead><tr><th scope="col">Check sample</th><th scope="col">Test</th><th scope="col" class="text-right">Target ± 2 SD</th><th scope="col">Last run</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead>
+    <tbody>
+    {% for m in materials %}{% with r=m.last_run %}
+    <tr{% if not m.active %} style="opacity:.55;"{% endif %}>
+      <td><a href="{% url 'quality:qc_detail' m.pk %}"><strong>{{ m.name }}</strong></a>{% if m.lot_number %}<br><span class="muted">Lot {{ m.lot_number }}</span>{% endif %}</td>
+      <td>{{ m.test_method.name }}<br><span class="muted">{{ m.test_method.standard_reference }}</span></td>
+      <td class="text-right mono">{{ m.target|num }} ± {{ m.two_sd|num }} <span class="muted">{{ m.test_method.unit }}</span></td>
+      <td>{% if r %}{{ r.run_at|date:"j M Y" }}<br><span class="muted">{{ r.value|num }}</span>{% else %}<span class="muted">Never</span>{% endif %}{% if m.active and m.run_due %}<br><span class="q-due">Run due</span>{% endif %}</td>
+      <td>{% if r %}<span class="qc-pill qc-{{ r.status|lower }}">{{ r.get_status_display }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td class="text-right"><a class="btn small secondary" href="{% url 'quality:qc_detail' m.pk %}">Open</a></td>
+    </tr>
+    {% endwith %}{% empty %}
+    <tr><td colspan="6"><p class="empty">No QC check samples yet.{% if can_manage %} <a href="{% url 'quality:qc_new' %}">Add the first one</a>, for example a reference diesel for density.{% endif %}</p></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

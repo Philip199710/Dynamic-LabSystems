@@ -1,10 +1,12 @@
 from django.contrib import messages
-from labtests.models import prime_spec_limits
 from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.safestring import mark_safe
 
 from labs.context import scoped
+from labtests.models import prime_spec_limits
 from labtests.forms import AssignTestForm, assignable_methods
 from . import dms
 from .forms import SampleForm
@@ -33,6 +35,10 @@ def sample_list(request):
     from dynamiclab.paging import paginate
 
     samples, status, q = _filtered_samples(request)
+    if q:
+        exact = scoped(Sample.objects, request).filter(sample_id__iexact=q).first()
+        if exact:
+            return redirect("samples:detail", pk=exact.pk)
     page, keep = paginate(request, samples)
     return render(
         request,
@@ -53,6 +59,13 @@ def sample_create(request):
             sample.save()
             sample.log(request.user, "Sample received", notes=f"Source: {sample.source}")
             dms.sample_registered(sample)
+            package = form.cleaned_data.get("test_package")
+            if package:
+                from labtests.models import apply_package
+
+                created = apply_package(sample, package, request.user)
+                messages.success(request, f"Sample {sample.sample_id} registered with {len(created)} tests from “{package.name}”.")
+                return redirect("samples:detail", pk=sample.pk)
             messages.success(request, f"Sample {sample.sample_id} registered.")
             return redirect("samples:detail", pk=sample.pk)
     else:
@@ -81,8 +94,18 @@ def sample_detail(request, pk):
             "custody_log": custody_log,
             "assign_form": assign_form,
             "available_methods": available_methods,
+            "packages": _packages_for(sample),
         },
     )
+
+
+def _packages_for(sample):
+    from django.db.models import Q
+
+    from catalog.models import TestPackage
+
+    return (TestPackage.objects.filter(active=True).filter(Q(lab=sample.lab) | Q(lab__isnull=True))
+            .filter(Q(fuel_type=sample.fuel_type) | Q(fuel_type__isnull=True)).prefetch_related("methods"))
 
 
 @login_required
@@ -138,3 +161,56 @@ def sample_delete(request, pk):
         messages.success(request, f"Sample {sample_id} permanently deleted.")
         return redirect("samples:list")
     return redirect("samples:detail", pk=pk)
+
+
+@login_required
+def sample_label(request, pk):
+    """Printable label(s) with a QR code that opens the sample. ?copies=N for several."""
+    sample = get_object_or_404(scoped(Sample.objects.select_related("fuel_type", "client", "lab"), request), pk=pk)
+    try:
+        copies = max(1, min(int(request.GET.get("copies", 1)), 12))
+    except ValueError:
+        copies = 1
+    return render(request, "samples/labels.html", {"labels": [_label(request, sample)] * copies, "single": sample})
+
+
+@login_required
+def sample_labels(request):
+    """Labels for several samples at once: ?ids=1,2,3 (or the current list filter)."""
+    ids = [int(i) for i in request.GET.get("ids", "").split(",") if i.strip().isdigit()]
+    samples = scoped(Sample.objects.select_related("fuel_type", "client", "lab"), request)
+    samples = samples.filter(pk__in=ids) if ids else _filtered_samples(request)[0][:60]
+    return render(request, "samples/labels.html", {"labels": [_label(request, s) for s in samples]})
+
+
+def _label(request, sample):
+    import qrcode
+    import qrcode.image.svg
+
+    url = request.build_absolute_uri(reverse("samples:detail", args=[sample.pk]))
+    svg = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=0,
+                      error_correction=qrcode.constants.ERROR_CORRECT_M).to_string(encoding="unicode")
+    svg = svg.split("?>", 1)[-1]
+    return {"sample": sample, "qr": mark_safe(svg), "url": url}
+
+
+@login_required
+def disposal_due(request):
+    """Retained samples whose keep-until date has passed, ready to dispose of."""
+    today = timezone.localdate()
+    due = (scoped(Sample.objects.select_related("fuel_type"), request)
+           .filter(retain_until__lte=today).exclude(status=Sample.STATUS_DISPOSED).order_by("retain_until"))
+    soon = (scoped(Sample.objects.select_related("fuel_type"), request)
+            .filter(retain_until__gt=today, retain_until__lte=today + timezone.timedelta(days=14))
+            .exclude(status=Sample.STATUS_DISPOSED).order_by("retain_until"))
+    if request.method == "POST":
+        ids = [int(i) for i in request.POST.getlist("ids") if i.isdigit()]
+        n = 0
+        for s in due.filter(pk__in=ids):
+            s.status = Sample.STATUS_DISPOSED
+            s.save(update_fields=["status", "updated_at"])
+            s.log(request.user, "Sample disposed", notes="Retention period ended")
+            n += 1
+        messages.success(request, f"{n} sample{'s' if n != 1 else ''} marked disposed.")
+        return redirect("samples:disposal")
+    return render(request, "samples/disposal.html", {"due": due, "soon": soon, "today": today})

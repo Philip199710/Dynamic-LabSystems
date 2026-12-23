@@ -2,194 +2,224 @@
 <html>
 <head>
 <meta charset="utf-8">
+<title>Certificate of Analysis {{ certificate.certificate_number|default:sample.sample_id }}</title>
 <style>
-  @page { size: A4; margin: 2cm 1.8cm 1.8cm; }
-  body { font-family: Helvetica, Arial, sans-serif; font-size: 11px; color: #22232e; }
-
-  /* Brand mark: the actual logo image, set beside the wordmark + tagline. */
-  .brand-table { width: 100%; }
-  .brand-mark { width: 40px; vertical-align: middle; }
-  .brand-mark img { width: 34px; height: 34px; }
-  .brand-name { padding-left: 10px; vertical-align: middle; }
-  .brand-name .co { color: #22232e; font-size: 14px; font-weight: bold; }
-  .brand-tag { color: #6b6f80; font-size: 8px; letter-spacing: 0.8px; margin: 2px 0 0; text-transform: uppercase; }
-
-  .cert-id-block { text-align: right; vertical-align: middle; font-family: "Courier New", Courier, monospace; }
-  .cert-id-block .cert-no { font-size: 10.5px; color: #22232e; }
-  .cert-id-block .cert-issued { font-size: 10.5px; color: #4a4c58; margin-top: 2px; }
-
-  .header-table { width: 100%; border-bottom: 1.5px solid #22232e; padding-bottom: 8px; margin-bottom: 12px; }
-  .title { color: #333750; font-size: 17px; font-weight: bold; margin: 12px 0 0; }
-
-  table.meta { width: 100%; margin-bottom: 14px; }
-  table.meta td { padding: 3px 4px; font-size: 10.5px; vertical-align: top; }
-  table.meta td.label { color: #6b6f80; width: 120px; }
-  table.results { width: 100%; border-collapse: collapse; margin-top: 6px; }
-  table.results th { background: #333750; color: #fff; text-align: left; padding: 6px 6px; font-size: 10px; text-transform: uppercase; }
-  table.results td { padding: 6px 6px; border-bottom: 1px solid #e2e3ea; font-size: 10.5px; }
-  .pass { color: #1f9d55; font-weight: bold; }
-  .fail { color: #c62a21; font-weight: bold; }
-  .unknown { color: #6b6f80; }
-
-  .trend-section { margin-top: 18px; page-break-inside: auto; }
-  .trend-heading { color: #333750; font-size: 13px; font-weight: bold; margin: 0 0 3px; border-top: 1.5px solid #22232e; padding-top: 10px; }
-  .trend-subheading { color: #6b6f80; font-size: 9px; line-height: 1.5; margin: 0 0 10px; }
-  .trend-card { margin-bottom: 10px; page-break-inside: avoid; border: 1px solid #e2e3ea; border-radius: 3px; padding: 6px 8px 2px; }
-  .trend-card-head { width: 100%; }
-  .trend-title { font-size: 10.5px; font-weight: bold; color: #22232e; }
-  .trend-std { font-weight: normal; color: #6b6f80; font-size: 9px; }
-  .trend-verdict { text-align: right; font-size: 10px; }
-  .trend-img { width: 16.6cm; margin-top: 2px; }
-
-  .footer { margin-top: 26px; border-top: 1px solid #d8d9e2; padding-top: 9px; }
-  .footer-table { width: 100%; }
-  .footer-mark {
-    width: 16px; padding: 4px 0; background-color: #333750; color: #ffffff;
-    text-align: center; vertical-align: middle; font-size: 9px; font-weight: bold; border-radius: 3px;
+  /* A4. The header and footer frames repeat on every page; the body flows in between. */
+  @page {
+    size: a4 portrait;
+    margin: 0;
+    @frame header_frame { -pdf-frame-content: coa-header; left: 1.6cm; width: 17.8cm; top: 1.0cm; height: 3.0cm; }
+    @frame content_frame { left: 1.6cm; width: 17.8cm; top: 3.75cm; height: 22.8cm; }
+    @frame footer_frame { -pdf-frame-content: coa-footer; left: 1.6cm; width: 17.8cm; top: 26.75cm; height: 2.3cm; }
   }
-  .footer-brand { padding-left: 6px; font-size: 8.5px; color: #333750; font-weight: bold; letter-spacing: 0.6px; vertical-align: middle; }
-  .footer-note { font-size: 8px; color: #8a8d99; margin: 5px 0 0; line-height: 1.5; }
-  .footer-meta { text-align: right; font-size: 8px; color: #8a8d99; vertical-align: middle; }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5px; color: #1e2a44; line-height: 1.35; }
+  table { border-collapse: collapse; }
+  .muted { color: #667085; }
+  .mono { font-family: Courier, "Courier New", monospace; }
+
+  /* ---- header (every page) ---- */
+  .hd { width: 100%; }
+  .hd td { vertical-align: top; }
+  .hd-logo { width: 1.7cm; }
+  .hd-logo img { width: 1.45cm; height: 1.45cm; }
+  .hd-lab { padding-left: 8px; }
+  .hd-lab .name { font-size: 13.5px; font-weight: bold; color: #1e2a44; }
+  .hd-lab .addr { font-size: 8.3px; color: #475467; margin-top: 2px; }
+  .hd-doc { text-align: right; width: 6.2cm; }
+  .hd-doc .doc { font-size: 12.5px; font-weight: bold; letter-spacing: 0.4px; color: #1e2a44; }
+  .hd-doc .no { font-size: 9px; margin-top: 3px; }
+  .hd-doc .draft { font-size: 9px; font-weight: bold; color: #c42b22; margin-top: 3px; }
+  .hd-rule { height: 3px; background-color: #1e2a44; margin-top: 6px; }
+  .hd-accent { height: 2px; width: 2.6cm; background-color: #e5573f; }
+
+  /* ---- footer (every page) ---- */
+  .ft-rule { height: 0.7px; background-color: #c9ced8; }
+  .ft { width: 100%; margin-top: 4px; }
+  .ft td { font-size: 7.8px; color: #475467; vertical-align: top; }
+  .ft .pg { text-align: right; width: 3.2cm; font-weight: bold; color: #1e2a44; }
+  .ft-note { font-size: 7.2px; color: #667085; margin-top: 4px; line-height: 1.4; }
+
+  /* ---- body ---- */
+  .h2 { font-size: 10.5px; font-weight: bold; color: #1e2a44; text-transform: uppercase; letter-spacing: 0.6px; margin: 10px 0 4px; }
+  .boxes { width: 100%; }
+  .boxes > tbody > tr > td, .boxes td.box { vertical-align: top; width: 50%; border: 0.7px solid #c9ced8; padding: 6px 8px; }
+  .kv { width: 100%; }
+  .kv td { padding: 1.5px 0; font-size: 9px; vertical-align: top; }
+  .kv td.k { color: #667085; width: 2.7cm; }
+  .kv td.v { font-weight: bold; }
+
+  table.results { width: 100%; margin-top: 2px; }
+  table.results th { background-color: #1e2a44; color: #ffffff; text-align: left; padding: 5px 5px; font-size: 8.2px; text-transform: uppercase; letter-spacing: 0.3px; }
+  table.results td { padding: 5px 5px; border-bottom: 0.6px solid #dfe3ea; font-size: 9px; vertical-align: top; }
+  table.results tr.alt td { background-color: #f4f6fa; }
+  table.results td.num { text-align: right; white-space: nowrap; }
+  table.results th.num { text-align: right; }
+  .method { font-size: 7.8px; color: #667085; }
+  .pass { color: #0f7a48; font-weight: bold; }
+  .fail { color: #c42b22; font-weight: bold; }
+  .na { color: #667085; }
+  .flag { color: #b54708; font-size: 7.8px; }
+
+  .verdict-box { width: 100%; margin-top: 8px; }
+  .verdict-box td { padding: 6px 8px; font-size: 9.5px; }
+  .verdict-ok { background-color: #e8f5ee; border-left: 3px solid #0f7a48; }
+  .verdict-bad { background-color: #fdecea; border-left: 3px solid #c42b22; }
+  .verdict-na { background-color: #f4f6fa; border-left: 3px solid #98a2b3; }
+
+  .notes { font-size: 8.3px; color: #475467; margin-top: 6px; }
+  .notes p { margin: 2px 0; }
+
+  .sign { width: 100%; margin-top: 14px; }
+  .sign td { vertical-align: top; width: 33%; padding-right: 10px; font-size: 8.8px; }
+  .sign .lbl { font-size: 7.8px; color: #667085; text-transform: uppercase; letter-spacing: 0.4px; }
+  .sign .who { font-weight: bold; margin-top: 3px; }
+  .sign .line { border-bottom: 0.8px solid #1e2a44; height: 26px; margin-top: 6px; }
+  .sign .stamp { border: 0.8px dashed #98a2b3; height: 52px; text-align: center; color: #98a2b3; font-size: 7.8px; padding-top: 20px; }
+
+  .annex-title { font-size: 12px; font-weight: bold; color: #1e2a44; margin: 0 0 2px; }
+  .annex-intro { font-size: 8.3px; color: #475467; margin: 0 0 8px; }
+  .charts { width: 100%; }
+  .charts td { width: 50%; vertical-align: top; padding: 0 4px 8px 0; }
+  .chart-card { border: 0.6px solid #dfe3ea; padding: 4px 5px; }
+  .chart-title { font-size: 8.5px; font-weight: bold; }
+  .chart-img { width: 8.4cm; }
+  .end { font-size: 8px; color: #667085; text-align: center; margin-top: 10px; }
 </style>
 </head>
 <body>
-  <table class="header-table">
+
+<!-- Header: repeated on every page -->
+<div id="coa-header">
+  <table class="hd">
     <tr>
-      <td style="width:60%;">
-        <table class="brand-table">
-          <tr>
-            <td class="brand-mark"><img src="{{ logo_data_uri }}" alt="{{ site_name }}"></td>
-            <td class="brand-name">
-              <div class="co">Dynamic LabSystems</div>
-              <div class="brand-tag">Fuel &amp; Petroleum Testing Laboratory</div>
-            </td>
-          </tr>
-        </table>
+      <td class="hd-logo"><img src="{{ logo_data_uri }}" alt=""></td>
+      <td class="hd-lab">
+        <div class="name">{{ lab_name }}</div>
+        <div class="addr">{% if lab.address %}{{ lab.address|linebreaksbr }}<br>{% elif lab.location %}{{ lab.location }}{% if lab.country %}, {{ lab.country }}{% endif %}<br>{% endif %}{% if lab.phone %}Tel {{ lab.phone }}{% endif %}{% if lab.phone and lab.contact_email %} &middot; {% endif %}{{ lab.contact_email }}{% if lab.website %} &middot; {{ lab.website }}{% endif %}</div>
+        {% if lab.accreditation %}<div class="addr"><b>{{ lab.accreditation }}</b></div>{% endif %}
       </td>
-      <td style="width:40%;" class="cert-id-block">
+      <td class="hd-doc">
+        <div class="doc">CERTIFICATE OF ANALYSIS</div>
         {% if certificate %}
-        <div class="cert-no">Certificate No. {{ certificate.certificate_number }}</div>
-        <div class="cert-issued">Issued {{ certificate.issued_at|date:"d M Y" }}</div>
+        <div class="no">No. <b class="mono">{{ certificate.certificate_number }}</b></div>
+        <div class="no">Issued {{ certificate.issued_at|date:"j M Y" }}</div>
         {% else %}
-        <div class="cert-no">Certificate No. DRAFT</div>
-        <div class="cert-issued">Not yet issued</div>
+        <div class="draft">DRAFT &mdash; NOT ISSUED</div>
+        <div class="no muted">Preview {{ generated_at|date:"j M Y, H:i" }}</div>
         {% endif %}
       </td>
     </tr>
   </table>
+  <div class="hd-rule"></div>
+  <div class="hd-accent"></div>
+</div>
 
-  <p class="title">Certificate of Analysis</p>
-
-  <table class="meta">
+<!-- Footer: repeated on every page -->
+<div id="coa-footer">
+  <div class="ft-rule"></div>
+  <table class="ft">
     <tr>
-      <td class="label">Sample ID</td><td>{{ sample.sample_id }}</td>
-      <td class="label">Fuel type</td><td>{{ sample.fuel_type.name }}</td>
-    </tr>
-    <tr>
-      <td class="label">Source</td><td>{{ sample.source }}</td>
-      <td class="label">Date received</td><td>{{ sample.date_received }}</td>
-    </tr>
-    <tr>
-      <td class="label">Status</td><td>{{ sample.get_status_display }}</td>
-      <td class="label">Received by</td><td>{{ sample.received_by.get_username|default:"—" }}</td>
-    </tr>
-    <tr>
-      <td class="label">Storage location</td><td>{{ sample.storage_location|default:"—" }}</td>
-      <td class="label">Generated</td><td>{{ generated_at|date:"d M Y H:i" }}</td>
+      <td>{% if certificate %}Certificate <b>{{ certificate.certificate_number }}</b> &middot; {% endif %}Sample <b>{{ sample.sample_id }}</b> &middot; {{ lab_name }}</td>
+      <td class="pg">Page <pdf:pagenumber> of <pdf:pagecount></td>
     </tr>
   </table>
+  <div class="ft-note">The results relate only to the sample as received and tested. This certificate shall not be reproduced except in full without the written approval of the laboratory.{% if lab.certificate_note %} {{ lab.certificate_note }}{% endif %} Produced with Dynamic LabSystems.</div>
+</div>
 
-  {% if sample.source_type or sample.tank_or_tanker_id or sample.origin or sample.destination_port %}
-  <table class="meta">
-    <tr>
-      <td class="label">Drawn from</td><td>{% if sample.source_type %}{{ sample.get_source_type_display }}{% else %}—{% endif %}</td>
-      <td class="label">Tank / tanker ID</td><td>{{ sample.tank_or_tanker_id|default:"—" }}</td>
-    </tr>
-    <tr>
-      <td class="label">Tanker plate no.</td><td>{{ sample.tanker_plate_number|default:"—" }}</td>
-      <td class="label">Origin</td><td>{{ sample.origin|default:"—" }}</td>
-    </tr>
-    <tr>
-      <td class="label">Destination port</td><td>{{ sample.destination_port|default:"—" }}</td>
-      <td class="label"></td><td></td>
-    </tr>
-  </table>
-  {% endif %}
-
-  <table class="results">
-    <tr>
-      <th>Test</th>
-      <th>Standard</th>
-      <th>Result</th>
-      <th>Spec limit</th>
-      <th>Verdict</th>
-      <th>Instrument</th>
-    </tr>
-    {% for row in rows %}
-    <tr>
-      <td>{{ row.test_method.name }}</td>
-      <td>{{ row.test_method.standard_reference }}</td>
-      <td>{% if row.result %}{{ row.result.value }} {{ row.test_method.unit }}{% else %}pending{% endif %}</td>
-      <td>{% if row.limit %}{{ row.limit.range_display }} {{ row.test_method.unit }}{% else %}—{% endif %}</td>
-      <td>
-        {% if row.verdict == True %}<span class="pass">PASS</span>
-        {% elif row.verdict == False %}<span class="fail">OUT OF SPEC</span>
-        {% else %}<span class="unknown">—</span>{% endif %}
-      </td>
-      <td>
-        {% if row.instrument %}{{ row.instrument.name }}{% if row.instrument_in_calibration == False %}<br><span class="fail">cal. overdue at test</span>{% endif %}
-        {% else %}<span class="unknown">—</span>{% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-  </table>
-
-  {% if has_trend_charts %}
-  <div class="trend-section">
-    <p class="trend-heading">Result Trends</p>
-    <p class="trend-subheading">
-      Each chart plots every result on file for that test on this fuel type, with the real spec limit
-      band shaded and this sample's result circled — showing this result in the context of the fuel
-      type's own testing history, not just a single pass/fail number.
-    </p>
-    {% for row in rows %}
-    {% if row.chart %}
-    <div class="trend-card">
-      <table class="trend-card-head">
-        <tr>
-          <td class="trend-title">{{ row.test_method.name }} <span class="trend-std">({{ row.test_method.standard_reference }})</span></td>
-          <td class="trend-verdict">
-            {% if row.verdict == True %}<span class="pass">PASS</span>
-            {% elif row.verdict == False %}<span class="fail">OUT OF SPEC</span>
-            {% else %}<span class="unknown">recorded</span>{% endif %}
-          </td>
-        </tr>
+<!-- Body -->
+<table class="boxes">
+  <tr>
+    <td class="box">
+      <div class="h2" style="margin-top:0;">Customer</div>
+      <table class="kv">
+        <tr><td class="k">Customer</td><td class="v">{% if sample.client %}{{ sample.client.name }}{% else %}{{ sample.source }}{% endif %}</td></tr>
+        {% if sample.client and sample.client.contact_email %}<tr><td class="k">Contact</td><td>{{ sample.client.contact_email }}</td></tr>{% endif %}
+        {% if sample.client %}<tr><td class="k">Submitted from</td><td>{{ sample.source }}</td></tr>{% endif %}
+        {% if sample.origin %}<tr><td class="k">Origin</td><td>{{ sample.origin }}</td></tr>{% endif %}
+        {% if sample.destination_port %}<tr><td class="k">Destination</td><td>{{ sample.destination_port }}</td></tr>{% endif %}
       </table>
-      <img class="trend-img" src="{{ row.chart }}" alt="{{ row.test_method.name }} trend">
-    </div>
-    {% endif %}
-    {% endfor %}
-  </div>
-  {% endif %}
+    </td>
+    <td class="box">
+      <div class="h2" style="margin-top:0;">Sample</div>
+      <table class="kv">
+        <tr><td class="k">Lab sample no.</td><td class="v mono">{{ sample.sample_id }}</td></tr>
+        <tr><td class="k">Product</td><td class="v">{{ sample.fuel_type.name }}</td></tr>
+        {% if sample.source_type %}<tr><td class="k">Drawn from</td><td>{{ sample.get_source_type_display }}{% if sample.tank_or_tanker_id %} &middot; {{ sample.tank_or_tanker_id }}{% endif %}</td></tr>{% endif %}
+        {% if sample.tanker_plate_number %}<tr><td class="k">Tanker plate</td><td>{{ sample.tanker_plate_number }}</td></tr>{% endif %}
+        <tr><td class="k">Received</td><td>{{ sample.date_received|date:"j M Y" }}</td></tr>
+        <tr><td class="k">Tested</td><td>{% if tested_from %}{{ tested_from|date:"j M Y" }}{% if tested_to and tested_to != tested_from %} &ndash; {{ tested_to|date:"j M Y" }}{% endif %}{% else %}&mdash;{% endif %}</td></tr>
+      </table>
+    </td>
+  </tr>
+</table>
 
-  <div class="footer">
-    <table class="footer-table">
-      <tr>
-        <td style="width:55%;">
-          <table>
-            <tr>
-              <td class="footer-mark">D</td>
-              <td class="footer-brand">DYNAMIC LAB SYSTEMS</td>
-            </tr>
-          </table>
-        </td>
-        <td style="width:45%;" class="footer-meta">Sample {{ sample.sample_id }} &middot; Generated {{ generated_at|date:"Y-m-d H:i" }}</td>
-      </tr>
-    </table>
-    <p class="footer-note">
-      This report reflects internal QC testing results on file at {{ site_name }} at time of generation, and is issued for
-      internal quality-control purposes only — it is not an accredited ISO/IEC 17025 certificate.
-    </p>
-  </div>
+<div class="h2">Test results</div>
+<table class="results">
+  <tr>
+    <th style="width:36%;">Test &middot; method</th>
+    <th class="num" style="width:17%;">Result</th>
+    <th style="width:9%;">Unit</th>
+    <th style="width:18%;">Specification</th>
+    <th style="width:20%;">Verdict</th>
+  </tr>
+  {% for row in rows %}
+  <tr{% if forloop.counter|divisibleby:2 %} class="alt"{% endif %}>
+    <td><b>{{ row.test_method.name }}</b><br><span class="method">{{ row.test_method.standard_reference }}{% if row.instrument %} &middot; {{ row.instrument.name }}{% endif %}</span>
+      {% if row.instrument_in_calibration == False %}<br><span class="flag">Instrument calibration was overdue at time of test</span>{% endif %}
+      {% if row.result.repeatability_exceeded %}<br><span class="flag">&dagger; Replicates exceeded the method's repeatability limit</span>{% endif %}</td>
+    <td class="num">{% if row.result %}<b>{{ row.value_display }}</b>{% if row.uncertainty_display %}<br><span class="method">&plusmn; {{ row.uncertainty_display }}</span>{% endif %}{% else %}<span class="na">pending</span>{% endif %}</td>
+    <td>{{ row.test_method.unit }}</td>
+    <td>{% if row.limit and row.limit.has_bounds %}{{ row.limit.range_display }}{% else %}<span class="na">&mdash;</span>{% endif %}</td>
+    <td>{% if row.verdict == True %}<span class="pass">Within specification</span>{% elif row.verdict == False %}<span class="fail">Out of specification</span>{% elif row.result %}<span class="na">Reported</span>{% else %}<span class="na">&mdash;</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<table class="verdict-box">
+  <tr><td class="{% if summary.out %}verdict-bad{% elif summary.within %}verdict-ok{% else %}verdict-na{% endif %}">
+    <b>{% if summary.pending %}Testing not complete &mdash; {{ summary.pending }} result{{ summary.pending|pluralize }} pending.{% elif summary.out %}Does not conform to specification: {{ summary.out }} result{{ summary.out|pluralize }} out of specification.{% elif summary.within %}Conforms to specification for all {{ summary.within }} test{{ summary.within|pluralize }} with a limit.{% else %}Results reported without a specification.{% endif %}</b>
+    {% if summary.reported and summary.within or summary.reported and summary.out %}<span class="muted"> {{ summary.reported }} further result{{ summary.reported|pluralize }} reported without a limit.</span>{% endif %}
+  </td></tr>
+</table>
+
+<div class="notes">
+  {% if any_uncertainty %}<p>&plusmn; values are the expanded measurement uncertainty ({{ uncertainty_basis }}). Conformity decisions compare the measured value with the specification limit (simple acceptance).</p>{% endif %}
+  {% if sample.notes %}<p><b>Remarks:</b> {{ sample.notes }}</p>{% endif %}
+</div>
+
+<table class="sign">
+  <tr>
+    <td>
+      <div class="lbl">Tested by</div>
+      <div class="who">{% for t in testers %}{{ t }}{% if not forloop.last %}, {% endif %}{% empty %}&mdash;{% endfor %}</div>
+    </td>
+    <td>
+      <div class="lbl">Approved and issued by</div>
+      {% if certificate %}
+      <div class="who">{{ issuer_name }}</div>
+      <div class="muted">{{ issuer_role }}{% if issuer_role %} &middot; {% endif %}{{ certificate.issued_at|date:"j M Y" }}</div>
+      {% else %}<div class="who muted">Not yet issued</div>{% endif %}
+      <div class="line"></div>
+      <div class="muted" style="font-size:7.5px;">Signature</div>
+    </td>
+    <td><div class="stamp">Laboratory stamp</div></td>
+  </tr>
+</table>
+
+{% if has_trend_charts %}
+<pdf:nextpage>
+<div class="annex-title">Annex A &mdash; Result history</div>
+<p class="annex-intro">For information only. Each chart shows this laboratory's results for the same test on {{ sample.fuel_type.name }}, with the specification band shaded and this sample circled.</p>
+<table class="charts">
+  {% for pair in chart_pairs %}
+  <tr>
+    {% for row in pair %}
+    <td>{% if row %}<div class="chart-card"><div class="chart-title">{{ row.test_method.name }} <span class="method">{{ row.test_method.standard_reference }}</span></div><img class="chart-img" src="{{ row.chart }}" alt=""></div>{% endif %}</td>
+    {% endfor %}
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+<p class="end">&mdash; End of certificate &mdash;</p>
 </body>
 </html>

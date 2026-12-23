@@ -41,11 +41,39 @@ class Lab(models.Model):
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    # Certificate letterhead
+    address = models.TextField(blank=True, help_text="Postal address, printed on certificates")
+    phone = models.CharField(max_length=60, blank=True)
+    website = models.CharField(max_length=120, blank=True)
+    accreditation = models.CharField(
+        max_length=200, blank=True,
+        help_text="e.g. ISO/IEC 17025:2017 · Accreditation no. T-1234. Leave blank if not accredited.",
+    )
+    logo_data = models.TextField(blank=True, editable=False, help_text="Letterhead logo (PNG/JPEG, stored as base64)")
+    logo_type = models.CharField(max_length=40, blank=True, editable=False)
+    certificate_note = models.TextField(
+        blank=True, help_text="Extra wording printed at the foot of every certificate (optional)"
+    )
+
+    # Lab rules
+    retention_days = models.PositiveIntegerField(
+        "Keep samples for (days)", default=90,
+        help_text="How long retained samples are kept after they're received, before they can be disposed of",
+    )
+    require_authorisation = models.BooleanField(
+        "Only authorised staff enter results", default=False,
+        help_text="When ticked, analysts can enter results only for tests they're signed off on (Quality → Staff training)",
+    )
+
     class Meta:
         ordering = ["name"]
 
     def __str__(self):
         return self.name
+
+    @property
+    def logo_data_uri(self):
+        return f"data:{self.logo_type};base64,{self.logo_data}" if self.logo_data else ""
 
     @property
     def licence_valid(self):

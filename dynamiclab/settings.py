@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "labtests",
     "dashboard",
     "reports",
+    "quality",
     "chat",
     "labs",
 ]
@@ -53,7 +54,11 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "labs.middleware.LabMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "quality.middleware.DailyJobsMiddleware",
 ]
+
+# Once-a-day reminder emails (calibration / maintenance due). Off in tests.
+DAILY_JOBS_ENABLED = os.environ.get("DAILY_JOBS_ENABLED", "1") == "1" and "test" not in sys.argv[1:2]
 
 # Django's admin app checks for the literal dotted path of the stock
 # SessionMiddleware in MIDDLEWARE (admin.E410). accounts.middleware.

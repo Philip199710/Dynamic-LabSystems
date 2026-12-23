@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Lab settings · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Lab settings</h1><p class="subtitle">The letterhead on {{ lab.name }}'s certificates, and lab-wide rules.</p></div></div>
+{% include "quality/_nav.html" with tab="settings" %}
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+<div class="grid cols-2">
+  <div class="card">
+    <p class="section-title">Certificate letterhead</p>
+    <div class="logo-now">{% if lab.logo_data %}<img src="{{ lab.logo_data_uri }}" alt="Current logo"><span class="muted">Current logo</span>{% else %}<span class="muted">No logo uploaded: certificates show the Dynamic LabSystems flask.</span>{% endif %}</div>
+    <div class="form-grid one">{% for f in form %}{% if f.name in "logo remove_logo address phone contact_email website accreditation certificate_note" %}{% include "quality/_field.html" %}{% endif %}{% endfor %}</div>
+  </div>
+  <div class="card">
+    <p class="section-title">Lab rules</p>
+    <div class="form-grid one">{% for f in form %}{% if f.name in "retention_days require_authorisation" %}{% include "quality/_field.html" %}{% endif %}{% endfor %}</div>
+    <p class="help">Changing how long samples are kept applies to samples registered from now on. Existing samples keep their date, which can be changed on each sample.</p>
+  </div>
+</div>
+<div class="form-actions"><button class="btn" type="submit">Save settings</button></div>
+</form>
+{% endblock %}

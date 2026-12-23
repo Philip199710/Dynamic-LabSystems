@@ -1,0 +1,63 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if single %}Label {{ single.sample_id }}{% else %}Sample labels{% endif %} · {{ SITE_NAME }}</title>
+<link rel="icon" type="image/svg+xml" href="{% static 'img/lab-mark.svg' %}">
+<style>
+  /* Labels are 90 × 50 mm: fits common sample-bottle label rolls; several fit on an A4 sheet. */
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Inter", "Segoe UI", Arial, sans-serif; color: #111827; background: #eef1f6; }
+  .bar { display: flex; gap: .6rem; align-items: center; justify-content: space-between; padding: .8rem 1.2rem; background: #1e2a44; color: #fff; }
+  .bar button, .bar a { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: .5rem .9rem; cursor: pointer; text-decoration: none; }
+  .bar button { background: #fff; color: #1e2a44; }
+  .bar a { color: #fff; border: 1px solid rgba(255,255,255,.4); }
+  .bar form { display: flex; gap: .4rem; align-items: center; margin: 0; }
+  .bar input { width: 4rem; padding: .4rem; border-radius: 6px; border: 0; font: inherit; }
+  .sheet { display: flex; flex-wrap: wrap; gap: 6mm; padding: 10mm; justify-content: center; }
+  .label { width: 90mm; height: 50mm; background: #fff; border: 0.3mm solid #c9ced8; border-radius: 2mm; padding: 3.5mm; display: grid; grid-template-columns: 1fr 26mm; gap: 3mm; page-break-inside: avoid; break-inside: avoid; }
+  .lab { font-size: 7.5pt; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: #475467; }
+  .sid { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 17pt; font-weight: 700; letter-spacing: -.01em; margin: 1.2mm 0 1.4mm; }
+  .row { font-size: 8.5pt; line-height: 1.35; }
+  .row b { font-weight: 600; }
+  .muted { color: #667085; }
+  .qr { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .qr svg { width: 26mm; height: 26mm; }
+  .qr span { font-size: 6.5pt; color: #667085; margin-top: 1mm; text-align: center; }
+  .accent { height: 1.2mm; width: 14mm; background: #e5573f; border-radius: 1mm; margin-top: 1.6mm; }
+  @media print {
+    @page { margin: 8mm; }
+    body { background: #fff; }
+    .bar { display: none; }
+    .sheet { padding: 0; gap: 4mm; justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <strong>{% if single %}Label for {{ single.sample_id }}{% else %}{{ labels|length }} label{{ labels|length|pluralize }}{% endif %}</strong>
+    <div style="display:flex;gap:.6rem;align-items:center;">
+      {% if single %}<form method="get"><label for="copies">Copies</label><input id="copies" type="number" name="copies" min="1" max="12" value="{{ labels|length }}"><a href="#" onclick="this.closest('form').submit();return false;">Update</a></form>{% endif %}
+      <button type="button" onclick="window.print()">Print</button>
+      {% if single %}<a href="{% url 'samples:detail' single.pk %}">Back to sample</a>{% else %}<a href="{% url 'samples:list' %}">Back to samples</a>{% endif %}
+    </div>
+  </div>
+  <div class="sheet">
+    {% for l in labels %}
+    <div class="label">
+      <div>
+        <div class="lab">{{ l.sample.lab.name|default:SITE_NAME }}</div>
+        <div class="sid">{{ l.sample.sample_id }}</div>
+        <div class="row"><b>{{ l.sample.fuel_type.name }}</b></div>
+        <div class="row">Received {{ l.sample.date_received|date:"j M Y" }}</div>
+        {% if l.sample.client %}<div class="row">{{ l.sample.client.name }}</div>{% else %}<div class="row muted">{{ l.sample.source|truncatechars:34 }}</div>{% endif %}
+        {% if l.sample.retain_until %}<div class="row muted">Keep until {{ l.sample.retain_until|date:"j M Y" }}</div>{% endif %}
+        <div class="accent"></div>
+      </div>
+      <div class="qr">{{ l.qr }}<span>Scan to open</span></div>
+    </div>
+    {% endfor %}
+  </div>
+</body>
+</html>

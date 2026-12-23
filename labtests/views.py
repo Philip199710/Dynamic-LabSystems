@@ -23,15 +23,49 @@ def assign_test(request, sample_pk):
 
 
 @login_required
+def assign_package(request, sample_pk):
+    from catalog.models import TestPackage
+
+    from .models import apply_package
+
+    sample = get_object_or_404(scoped(Sample.objects, request), pk=sample_pk)
+    if request.method == "POST":
+        package = TestPackage.objects.filter(pk=request.POST.get("package"), active=True).first()
+        if package is None or (package.lab_id and package.lab_id != sample.lab_id):
+            messages.error(request, "Choose a test package.")
+        else:
+            created = apply_package(sample, package, request.user)
+            if created:
+                messages.success(request, f"{len(created)} test{'s' if len(created) != 1 else ''} from \u201c{package.name}\u201d assigned to {sample.sample_id}.")
+            else:
+                messages.info(request, f"Every test in \u201c{package.name}\u201d is already on {sample.sample_id}.")
+    return redirect("samples:detail", pk=sample_pk)
+
+
+@login_required
 def enter_result(request, pk):
-    sample_test = get_object_or_404(scoped(SampleTest.objects.select_related("sample", "test_method"), request, "sample__lab"), pk=pk)
+    from quality.models import QCRun, is_authorised, qc_status_for_method
+
+    sample_test = get_object_or_404(scoped(SampleTest.objects.select_related("sample", "sample__lab", "test_method"), request, "sample__lab"), pk=pk)
     existing = sample_test.result
+    lab = sample_test.sample.lab
+    method = sample_test.test_method
+    authorised = is_authorised(request.user, method)
+    blocked = bool(lab and lab.require_authorisation and not authorised)
+    qc = qc_status_for_method(lab, method) if lab else None
     if request.method == "POST":
         form = ResultEntryForm(request.POST, instance=existing, sample_test=sample_test)
+        if blocked:
+            messages.error(request, f"You aren't signed off to report {method.name}. Ask your lab manager (Quality \u2192 Staff training).")
+            return redirect("labtests:enter_result", pk=pk)
         if form.is_valid():
             result = form.save(commit=False)
             result.sample_test = sample_test
             result.entered_by = request.user
+            result.repeatability_exceeded = form.repeatability_exceeded
+            if form.repeatability_exceeded:
+                note = f"Replicates exceeded repeatability limit; recorded anyway: {form.cleaned_data['override_reason']}"
+                result.notes = f"{result.notes}\n{note}".strip() if result.notes else note
             result.record(request.user)
             verdict = result.pass_fail
             if verdict is False:
@@ -41,7 +75,10 @@ def enter_result(request, pk):
             return redirect("samples:detail", pk=sample_test.sample_id)
     else:
         form = ResultEntryForm(instance=existing, sample_test=sample_test)
-    return render(request, "labtests/result_form.html", {"form": form, "sample_test": sample_test})
+    return render(request, "labtests/result_form.html", {
+        "form": form, "sample_test": sample_test, "blocked": blocked, "authorised": authorised,
+        "qc": qc, "qc_out": bool(qc and qc.status == QCRun.STATUS_OUT),
+    })
 
 
 WORKLIST_VIEWS = [

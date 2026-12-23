@@ -1,0 +1,10 @@
+<nav class="filters q-tabs" aria-label="Quality sections">
+  {% url 'quality:hub' as u %}<a href="{{ u }}"{% if tab == 'hub' %} class="active" aria-current="page"{% endif %}>Overview</a>
+  {% url 'quality:qc_list' as u %}<a href="{{ u }}"{% if tab == 'qc' %} class="active" aria-current="page"{% endif %}>QC checks</a>
+  {% url 'quality:nc_list' as u %}<a href="{{ u }}"{% if tab == 'nc' %} class="active" aria-current="page"{% endif %}>Problems &amp; actions</a>
+  {% url 'quality:training' as u %}<a href="{{ u }}"{% if tab == 'training' %} class="active" aria-current="page"{% endif %}>Staff training</a>
+  {% url 'quality:stock_list' as u %}<a href="{{ u }}"{% if tab == 'stock' %} class="active" aria-current="page"{% endif %}>Stock</a>
+  {% url 'quality:packages' as u %}<a href="{{ u }}"{% if tab == 'packages' %} class="active" aria-current="page"{% endif %}>Test packages</a>
+  {% url 'quality:monthly_report' as u %}<a href="{{ u }}"{% if tab == 'report' %} class="active" aria-current="page"{% endif %}>Monthly report</a>
+  {% if perms.quality.change_competence %}{% url 'quality:settings' as u %}<a href="{{ u }}"{% if tab == 'settings' %} class="active" aria-current="page"{% endif %}>Lab settings</a>{% endif %}
+</nav>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Enter result · {{ SITE_NAME }}{% endblock %}
-{% block content %}
+{% load qnum %}{% block content %}
 <div class="page-header">
   <div>
     <h1>{{ sample_test.test_method.name }}</h1>
@@ -9,27 +9,50 @@
   <a href="{% url 'samples:detail' sample_test.sample_id %}" class="btn secondary">&larr; Back to sample</a>
 </div>
 
-{% with limit=sample_test.spec_limit %}
-{% if limit %}
-<div class="card">
-  <div class="section-title">Spec limit for {{ sample_test.sample.fuel_type.name }}</div>
-  <p style="margin:0;">{{ limit.range_display }} {{ sample_test.test_method.unit }}</p>
-</div>
+{% if blocked %}
+<div class="notice notice-red" role="alert"><strong>You aren't signed off for this test.</strong> {{ sample_test.sample.lab.name }} only accepts results from staff authorised for {{ sample_test.test_method.name }}. Ask your lab manager to update Quality &rarr; Staff training.</div>
 {% endif %}
+{% if qc_out %}
+<div class="notice notice-red" role="alert"><strong>QC for this test is out of control</strong> ({{ qc.material.name }}, {{ qc.run_at|date:"j M H:i" }}: {{ qc.rule }}). Find and fix the cause before reporting results. <a href="{% url 'quality:qc_detail' qc.material_id %}">Open the QC chart</a></div>
+{% elif qc and qc.status == "WARN" %}
+<div class="notice notice-amber">Last QC run for this test was a warning ({{ qc.rule }}). Results can be reported; keep an eye on the next run.</div>
+{% endif %}
+
+<div class="grid cols-2 result-top">
+{% with limit=sample_test.spec_limit m=sample_test.test_method %}
+<div class="card">
+  <div class="section-title">Method limits</div>
+  <table class="compact kv-table">
+    <tr><th scope="row">Specification</th><td>{% if limit and limit.has_bounds %}{{ limit.range_display }} {{ m.unit }}{% else %}<span class="muted">none for {{ sample_test.sample.fuel_type.name }}: reported only</span>{% endif %}</td></tr>
+    <tr><th scope="row">Repeatability (r)</th><td>{% if m.repeatability_limit %}{{ m.repeatability_limit|num }} {{ m.unit }}: replicates must agree within this{% else %}<span class="muted">not set</span>{% endif %}</td></tr>
+    <tr><th scope="row">Uncertainty (&plusmn;U)</th><td>{% if m.uncertainty %}{{ m.uncertainty|num }} {{ m.unit }}{% else %}<span class="muted">not set</span>{% endif %}</td></tr>
+    <tr><th scope="row">Your sign-off</th><td>{% if authorised %}<span class="pass-text">Authorised</span>{% else %}<span class="muted">Not authorised for this test</span>{% endif %}</td></tr>
+  </table>
+</div>
 {% endwith %}
 
-<div class="card" style="max-width:560px;">
+<div class="card">
   <form method="post">
     {% csrf_token %}
     {% for field in form %}
+    {% if field.name == "record_anyway" or field.name == "override_reason" %}
+      {% if form.repeatability_exceeded or field.errors %}
+      <div class="field override-box{% if field.name == 'record_anyway' %} field-check{% endif %}">
+        {% if field.name == "record_anyway" %}<label for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>{% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+        {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}{{ field.errors }}
+      </div>
+      {% endif %}
+    {% else %}
     <div class="field">
       <label for="{{ field.id_for_label }}">{{ field.label }} {% if field.name == "value" %}({{ sample_test.test_method.unit }}){% endif %}</label>
       {{ field }}
       {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
       {{ field.errors }}
     </div>
+    {% endif %}
     {% endfor %}
-    <button type="submit" class="btn">Save result</button>
+    <button type="submit" class="btn"{% if blocked %} disabled{% endif %}>Save result</button>
   </form>
+</div>
 </div>
 {% endblock %}

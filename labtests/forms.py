@@ -107,3 +107,47 @@ class ResultEntryForm(forms.ModelForm):
         field.required = False
         field.empty_label = "— not recorded —"
         field.label_from_instance = lambda i: f"{i.name} ({i.instrument_type})" if i.instrument_type else i.name
+        self._method = sample_test.test_method if sample_test else None
+
+    record_anyway = forms.BooleanField(
+        required=False, label="Record anyway (replicates disagree)",
+        help_text="Only if a retest isn't possible. The result is flagged on the sample and the certificate.",
+    )
+    override_reason = forms.CharField(required=False, max_length=200, label="Reason for recording anyway")
+
+    def replicate_readings(self):
+        raw = self.cleaned_data.get("replicate_values") or ""
+        values = []
+        for part in raw.replace(";", ",").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                values.append(float(part))
+            except ValueError:
+                raise forms.ValidationError(f"\u201c{part}\u201d isn't a number. Separate replicate readings with commas.")
+        return values
+
+    def clean(self):
+        cleaned = super().clean()
+        self.repeatability_exceeded = False
+        method = self._method
+        try:
+            values = self.replicate_readings()
+        except forms.ValidationError as e:
+            self.add_error("replicate_values", e)
+            return cleaned
+        r = getattr(method, "repeatability_limit", None)
+        if r and len(values) >= 2:
+            spread = max(values) - min(values)
+            if spread > r + 1e-12:
+                self.repeatability_exceeded = True
+                if not cleaned.get("record_anyway"):
+                    self.add_error(
+                        "replicate_values",
+                        f"The readings differ by {spread:g} {method.unit}, more than this method allows "
+                        f"(repeatability limit r = {r:g}). Repeat the test, or tick \u201cRecord anyway\u201d with a reason.",
+                    )
+                elif not cleaned.get("override_reason"):
+                    self.add_error("override_reason", "Say why the result is being recorded without a retest.")
+        return cleaned

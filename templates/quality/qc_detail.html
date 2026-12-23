@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ m.name }} · QC · {{ SITE_NAME }}{% endblock %}
+{% load qnum %}{% block content %}
+<div class="page-header"><div><h1>{{ m.name }}</h1>
+  <p class="subtitle">{{ m.test_method.name }} · {{ m.test_method.standard_reference }} · target {{ m.target|num }} {{ m.test_method.unit }}, SD {{ m.sd|num }}{% if m.lot_number %} · lot {{ m.lot_number }}{% endif %}{% if m.expiry_date %} · expires {{ m.expiry_date|date:"j M Y" }}{% endif %}</p></div>
+  <div class="page-actions">{% if can_manage %}<a class="btn secondary" href="{% url 'quality:qc_edit' m.pk %}">Edit</a>{% endif %}<a class="btn secondary" href="{% url 'quality:qc_list' %}">All QC checks</a></div></div>
+{% include "quality/_nav.html" with tab="qc" %}
+
+<div class="grid cols-2 qc-top">
+  <div class="card">
+    <p class="section-title">Control chart <span class="muted" style="font-weight:400;">(last {{ chart.points|length|default:0 }} runs)</span></p>
+    {% if chart %}
+    <svg class="qc-chart" viewBox="0 0 {{ chart.w }} {{ chart.h }}" role="img" aria-label="Control chart for {{ m.name }}">
+      {% for l in chart.lines %}<line class="ln-{{ l.cls }}" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ l.y }}" y2="{{ l.y }}"/><text class="lbl" x="{{ chart.left|add:-4 }}" y="{{ l.y }}" dy="3" text-anchor="end">{{ l.label }}</text>{% endfor %}
+      <polyline class="qc-line" points="{{ chart.path }}"/>
+      {% for p in chart.points %}<circle class="pt pt-{{ p.status }}" cx="{{ p.x }}" cy="{{ p.y }}" r="4"><title>{{ p.when }}: {{ p.value }}</title></circle>{% endfor %}
+    </svg>
+    <p class="help">Inside the dashed lines (±2 SD) is normal. Between the dashed and solid lines is a warning; beyond the solid lines (±3 SD), or two warnings in a row on the same side, the test is out of control.</p>
+    {% else %}<p class="empty">No runs yet. Record the first result on the right.</p>{% endif %}
+  </div>
+  <div class="card">
+    <p class="section-title">Record a QC run</p>
+    {% if perms.quality.add_qcrun %}
+    <form method="post">{% csrf_token %}{% include "partials/fields.html" %}<button class="btn" type="submit">Record run</button></form>
+    {% else %}<p class="muted">You can view QC results but not record them.</p>{% endif %}
+    {% if stats.n > 1 %}<p class="help" style="margin-top:1rem;">Last {{ stats.n }} runs: mean {{ stats.mean|num:3 }}, SD {{ stats.sd|num:3 }} (expected {{ m.sd|num }}).</p>{% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <p class="section-title">Runs</p>
+  <table class="compact">
+    <thead><tr><th scope="col">When</th><th scope="col" class="text-right">Result</th><th scope="col" class="text-right">From target</th><th scope="col">Status</th><th scope="col">Instrument</th><th scope="col">By</th><th scope="col">Notes</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+    <tr><td>{{ r.run_at|date:"j M Y H:i" }}</td><td class="text-right mono">{{ r.value|num }}</td><td class="text-right mono">{{ r.z|floatformat:1 }} SD</td>
+      <td><span class="qc-pill qc-{{ r.status|lower }}">{{ r.get_status_display }}</span>{% if r.rule %}<br><span class="muted">{{ r.rule }}</span>{% endif %}</td>
+      <td>{{ r.instrument.name|default:"—" }}</td><td>{{ r.entered_by.get_full_name|default:r.entered_by.username|default:"—" }}</td><td class="muted">{{ r.notes }}</td></tr>
+    {% empty %}<tr><td colspan="7"><p class="empty">No runs recorded.</p></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

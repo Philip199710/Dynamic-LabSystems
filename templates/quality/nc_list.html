@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Problems & actions · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Problems &amp; corrective actions</h1><p class="subtitle">Nonconforming work, customer complaints, audit findings and equipment problems, with what was done about them.</p></div>
+  {% if perms.quality.add_nonconformity %}<a class="btn" href="{% url 'quality:nc_new' %}">+ Log a problem</a>{% endif %}</div>
+{% include "quality/_nav.html" with tab="nc" %}
+<div class="filters">
+  <a href="?show=open"{% if show == 'open' %} class="active"{% endif %}>Open <span class="wl-count">{{ counts.open }}</span></a>
+  <a href="?show=closed"{% if show == 'closed' %} class="active"{% endif %}>Closed <span class="wl-count">{{ counts.closed }}</span></a>
+  <a href="?show=all"{% if show == 'all' %} class="active"{% endif %}>All <span class="wl-count">{{ counts.all }}</span></a>
+</div>
+<div class="card">
+  <table>
+    <thead><tr><th scope="col">No.</th><th scope="col">Problem</th><th scope="col">Type</th><th scope="col">Owner</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead>
+    <tbody>
+    {% for n in ncs %}
+    <tr>
+      <td class="mono">{{ n.number }}</td>
+      <td><a href="{% url 'quality:nc_edit' n.pk %}"><strong>{{ n.title }}</strong></a>{% if n.sample %}<br><span class="muted">Sample {{ n.sample.sample_id }}</span>{% endif %}</td>
+      <td>{{ n.get_kind_display }}{% if n.severity == 'MAJOR' %} <span class="badge fail">Major</span>{% endif %}</td>
+      <td>{% if n.owner %}{{ n.owner.get_full_name|default:n.owner.username }}{% else %}<span class="muted">Unassigned</span>{% endif %}</td>
+      <td{% if n.overdue %} class="wl-due is-late"{% endif %}>{{ n.due_date|date:"j M Y"|default:"—" }}{% if n.overdue %}<small>overdue</small>{% endif %}</td>
+      <td><span class="nc-pill nc-{{ n.status|lower }}">{{ n.get_status_display }}</span></td>
+      <td class="text-right"><a class="btn small secondary" href="{% url 'quality:nc_edit' n.pk %}">Open</a></td>
+    </tr>
+    {% empty %}<tr><td colspan="7"><p class="empty">{% if show == 'open' %}No open problems.{% else %}Nothing here yet.{% endif %}</p></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

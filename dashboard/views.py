@@ -185,7 +185,7 @@ def _dashboard_context(request):
          "href": reverse("samples:list") + "?status=REQUESTED", "hint": "Booked by clients online"},
         {"label": "Client accounts to approve", "count": pending_clients, "tone": "navy",
          "href": reverse("accounts:pending_clients"), "hint": "Portal sign-ups"},
-    ]
+    ] + _quality_attention(getattr(request, "lab", None), today)
 
     # Plain-language "what needs doing" line for the header, one phrase per
     # non-zero item, instead of a single mixed total.
@@ -241,7 +241,36 @@ _SUMMARY_PHRASES = {
     "Calibration overdue": ("instrument past calibration", "instruments past calibration"),
     "Requests awaiting intake": ("client request to receive", "client requests to receive"),
     "Client accounts to approve": ("client account to approve", "client accounts to approve"),
+    "QC out of control": ("QC check out of control", "QC checks out of control"),
+    "Problems past due": ("problem past its due date", "problems past their due date"),
+    "Expired stock": ("expired stock item", "expired stock items"),
+    "Samples to dispose of": ("sample due for disposal", "samples due for disposal"),
 }
+
+
+def _quality_attention(lab, today):
+    """Quality items for the dashboard's "Needs attention" list."""
+    if not lab:
+        return []
+    from quality.models import Nonconformity, QCMaterial, QCRun, StockItem
+
+    qc_out = 0
+    for m in QCMaterial.objects.filter(lab=lab, active=True):
+        last = m.runs.order_by("-run_at").first()
+        qc_out += bool(last and last.status == QCRun.STATUS_OUT)
+    ncs_overdue = Nonconformity.objects.filter(lab=lab, due_date__lt=today).exclude(status=Nonconformity.STATUS_CLOSED).count()
+    stock_expired = StockItem.objects.filter(lab=lab, archived=False, expiry_date__lt=today).count()
+    disposal = Sample.objects.filter(lab=lab, retain_until__lte=today).exclude(status=Sample.STATUS_DISPOSED).count()
+    return [
+        {"label": "QC out of control", "count": qc_out, "tone": "red", "href": reverse("quality:qc_list"),
+         "hint": "Stop and fix before reporting"},
+        {"label": "Problems past due", "count": ncs_overdue, "tone": "red", "href": reverse("quality:nc_list"),
+         "hint": "Corrective actions overdue"},
+        {"label": "Expired stock", "count": stock_expired, "tone": "amber", "href": reverse("quality:stock_list") + "?show=expired",
+         "hint": "Reagents or standards past expiry"},
+        {"label": "Samples to dispose of", "count": disposal, "tone": "navy", "href": reverse("samples:disposal"),
+         "hint": "Retention period ended"},
+    ]
 
 
 def _attention_summary(attention):

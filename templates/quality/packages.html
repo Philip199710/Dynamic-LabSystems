@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Test packages · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Test packages</h1><p class="subtitle">Sets of tests assigned together in one click from a sample's page, for example a full product specification.</p></div>
+  {% if can_manage %}<a class="btn" href="{% url 'quality:package_new' %}">+ New package</a>{% endif %}</div>
+{% include "quality/_nav.html" with tab="packages" %}
+<div class="pkg-grid">
+  {% for p in packages %}
+  <div class="card pkg{% if not p.active %} is-off{% endif %}">
+    <div class="pkg-head"><div><strong>{{ p.name }}</strong><br><span class="muted">{% if p.fuel_type %}{{ p.fuel_type.name }}{% else %}Any product{% endif %} · due in {{ p.default_due_days }} day{{ p.default_due_days|pluralize }}{% if not p.active %} · switched off{% endif %}</span></div>
+      {% if can_manage and p.lab_id %}<a class="btn small secondary" href="{% url 'quality:package_edit' p.pk %}">Edit</a>{% endif %}</div>
+    {% if p.description %}<p class="help">{{ p.description }}</p>{% endif %}
+    <ul class="pkg-tests">{% for m in p.methods.all %}<li>{{ m.name }} <span class="muted">{{ m.standard_reference }}</span></li>{% endfor %}</ul>
+  </div>
+  {% empty %}<div class="card"><p class="empty">No packages yet.{% if can_manage %} <a href="{% url 'quality:package_new' %}">Create one</a> for the tests you usually run together.{% endif %}</p></div>{% endfor %}
+</div>
+{% endblock %}
