@@ -467,7 +467,7 @@ def home(request):
         "workload": context["workload_detail"],
         "hero": _hero_trends(request, context),
     }
-    template = "dashboard/home_b.html" if request.GET.get("look") == "b" else "dashboard/home.html"
+    template = "dashboard/home.html"  # the alternative "analyzer console" design (?look=b) was retired
     return render(request, template, context)
 
 

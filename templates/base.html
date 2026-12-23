@@ -82,9 +82,8 @@
   </footer>
   <script>
   (function () {
-    // Remember a ?theme= choice; mark the current menu item.
-    var m = location.search.match(/[?&]theme=([a-z])/);
-    if (m) document.cookie = "dl_theme=" + m[1] + "; path=/; max-age=31536000; samesite=lax";
+    // Mark the current menu item. (Clear the cookie the retired look switch used to set.)
+    if (document.cookie.indexOf("dl_theme=") !== -1) document.cookie = "dl_theme=; path=/; max-age=0; samesite=lax";
     var links = document.querySelectorAll(".navbar nav a"), best = null, len = 0;
     links.forEach(function (a) {
       var p = a.getAttribute("href");

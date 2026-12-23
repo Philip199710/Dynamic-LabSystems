@@ -19,15 +19,11 @@ def branding(request):
     return ctx
 
 
-THEMES = {"a", "c", "d", "e"}
-
-
 def _theme(request):
-    """Site look: "a" (default lab monitor), "c" (instrument workstation), "d" (precision lab) or "e" (engineering sheet).
+    """The site has one look: "d" (dark left menu, precision lab).
 
-    Picked with ?theme=c on any page and remembered in the dl_theme cookie
-    (set by a small script in base.html), so a person can preview the
-    alternative look on the live site without changing it for anyone else.
+    The earlier optional looks (a, c, e) and the ?theme= switch were retired
+    in Dec 2026 so every user sees the same system. Old dl_theme cookies are
+    ignored.
     """
-    t = request.GET.get("theme") or request.COOKIES.get("dl_theme") or "a"
-    return t if t in THEMES else "a"
+    return "d"
