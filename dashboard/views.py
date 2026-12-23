@@ -405,12 +405,38 @@ def _lab_visuals(request, today, results, turnaround_days, lab_samples):
     }
 
 
+def _hero_trends(request, c):
+    """Small series for the charts on the four hero cards (all real data)."""
+    from datetime import timedelta
+
+    today = timezone.localdate()
+    monday = today - timedelta(days=today.weekday())
+    # When the open tests are due, week by week: five past weeks, this week,
+    # four weeks ahead. Weeks before this one are overdue.
+    open_due = scoped(SampleTest.objects, request, "sample__lab").exclude(status=SampleTest.STATUS_COMPLETE).values_list("due_date", flat=True)
+    weeks = []
+    for k in range(-5, 5):
+        start = monday + timedelta(weeks=k)
+        n = sum(1 for d in open_due if d and start <= d < start + timedelta(days=7))
+        weeks.append({"label": start.strftime("%d %b"), "n": n, "late": k < 0, "now": k == 0})
+    no_date = sum(1 for d in open_due if not d)
+    qc = c.get("qc") or {}
+    return {
+        "intake": [d["n"] for d in c["intake"]],
+        "due": weeks,
+        "due_none": no_date,
+        "pass": [{"label": w["label"], "p": w.get("p")} for w in qc.get("weeks", []) if w.get("n")],
+        "tat": [{"label": b["label"], "n": b["n"]} for b in c["tat"]["bins"]],
+    }
+
+
 @login_required
 def home(request):
     context = _dashboard_context(request)
     context["dash_json"] = {
         "intake": context["intake90"],
         "workload": context["workload_detail"],
+        "hero": _hero_trends(request, context),
     }
     template = "dashboard/home_b.html" if request.GET.get("look") == "b" else "dashboard/home.html"
     return render(request, template, context)

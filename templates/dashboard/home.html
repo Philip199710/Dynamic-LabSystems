@@ -5,41 +5,62 @@
 <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
 <div class="lx lxa">
 
-  <!-- 1. Navy hero: who, where, what needs doing, and the four headline numbers -->
-  <section class="nv-hero" aria-label="Today in the lab">
-    <svg class="nv-mol" viewBox="0 0 600 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g fill="none" stroke="#9fc3ff" stroke-width="1.4"><polygon points="409.4,73 409.4,107 380,124 350.6,107 350.6,73 380,56" stroke-opacity=".16"/><polygon points="468.3,73 468.3,107 438.9,124 409.4,107 409.4,73 438.9,56" stroke-opacity=".24"/><polygon points="438.9,124 438.9,158 409.4,175 380,158 380,124 409.4,107" stroke-opacity=".12"/><polygon points="497.7,124 497.7,158 468.3,175 438.9,158 438.9,124 468.3,107" stroke-opacity=".2"/><polygon points="527.2,73 527.2,107 497.7,124 468.3,107 468.3,73 497.7,56" stroke-opacity=".14"/><polygon points="527.2,175 527.2,209 497.7,226 468.3,209 468.3,175 497.7,158" stroke-opacity=".1"/><line x1="350.6" y1="73" x2="300" y2="40" stroke-opacity=".18"/></g><g fill="#9fc3ff" fill-opacity=".3"><circle cx="380" cy="56" r="3"/><circle cx="438.9" cy="56" r="3"/><circle cx="409.4" cy="107" r="3"/><circle cx="468.3" cy="107" r="3"/><circle cx="497.7" cy="158" r="3"/><circle cx="300" cy="40" r="4"/></g></svg>
-    <div class="nv-hero-main">
-      <p class="nv-eyebrow"><span class="lx-live" aria-hidden="true"></span>{% if CURRENT_LAB %}{{ CURRENT_LAB.code }} · {{ CURRENT_LAB.name }} · {% endif %}{{ today|date:"D j M Y" }} · <span id="lx-clock" data-epoch="{{ now|date:'U' }}" data-tz-offset="{{ now|date:'Z' }}">{{ now|date:"H:i:s" }}</span> <span class="nv-updated">(updated <span id="lx-updated">{{ now|date:"H:i" }}</span>)</span></p>
+  <!-- 1. Split hero: navy briefing on the left, four readouts with trend charts on the right -->
+  <section class="sp-hero" aria-label="Today in the lab">
+    <div class="sp-brief">
+      <p class="nv-eyebrow"><span class="lx-live" aria-hidden="true"></span>{% if CURRENT_LAB %}{{ CURRENT_LAB.code }} · {% endif %}<span id="lx-clock" data-epoch="{{ now|date:'U' }}" data-tz-offset="{{ now|date:'Z' }}">{{ now|date:"H:i:s" }}</span> <span class="nv-updated">(updated <span id="lx-updated">{{ now|date:"H:i" }}</span>)</span></p>
       <h1>{{ greeting }}{% if user.first_name %}, {{ user.first_name }}{% endif %}</h1>
-      <p class="nv-todo" id="lx-attn-line" data-mode="list">
-        {% if attention_summary %}{% for a in attention_summary %}<a href="{{ a.href }}" class="lxa-chip tone-{{ a.tone }}">{{ a.text }}</a>{% endfor %}
-        {% else %}<span class="lxa-allclear">Nothing waiting. All work is on schedule.</span>{% endif %}
-      </p>
+      <p class="sp-date">{{ today|date:"l j F Y" }}{% if CURRENT_LAB %} · {{ CURRENT_LAB.name }}{% endif %}</p>
+      {% if attention_summary %}
+      <ul class="sp-todo" aria-label="To do today">
+        {% for a in attention %}{% if a.count %}
+        <li><a href="{{ a.href }}" class="tone-{{ a.tone }}"><b data-alert="{{ a.label }}">{{ a.count }}</b><span>{{ a.label }}</span><i aria-hidden="true">&rarr;</i></a></li>
+        {% endif %}{% endfor %}
+      </ul>
+      {% else %}
+      <p class="sp-clear">Nothing waiting. All work is on schedule.</p>
+      {% endif %}
       <div class="nv-actions">
         <a href="{% url 'samples:create' %}" class="nv-btn nv-btn-white">+ Register sample</a>
-        <a href="{% url 'labtests:my_worklist' %}" class="nv-btn nv-btn-ghost">Open worklist</a>
+        <a href="{% url 'labtests:my_worklist' %}" class="nv-btn nv-btn-ghost">Worklist</a>
       </div>
     </div>
-    <div class="nv-kpis" aria-label="Key numbers">
-      <a class="lx-readout nv-kpi" href="{% url 'samples:list' %}">
-        <span class="nv-kpi-l">Samples this month</span>
-        <span class="nv-kpi-n"><span class="lx-val" data-key="this_month" data-value="{{ this_month }}">{{ this_month }}</span></span>
-        <span class="nv-kpi-s {% if month_delta > 0 %}up{% elif month_delta < 0 %}down{% endif %}">{% if month_delta > 0 %}+{{ month_delta }} vs last month{% elif month_delta < 0 %}{{ month_delta }} vs last month{% else %}Same as last month{% endif %}</span>
+    <div class="sp-cards" aria-label="Key numbers">
+      <a class="lx-readout sp-card" href="{% url 'samples:list' %}">
+        <div class="sp-txt">
+          <span class="sp-l">Samples this month</span>
+          <span class="sp-n"><span class="lx-val" data-key="this_month" data-value="{{ this_month }}">{{ this_month }}</span></span>
+          <span class="sp-s">{% if month_delta > 0 %}<em class="up">&#9650; +{{ month_delta }}</em> vs last month{% elif month_delta < 0 %}<em class="down">&#9660; {{ month_delta }}</em> vs last month{% else %}Same as last month{% endif %}</span>
+        </div>
+        <svg class="sp-chart" data-chart="intake" viewBox="0 0 120 56" role="img" aria-label="Samples received per day over the last 30 days"></svg>
+        <span class="sp-cap">Received per day, 30 days</span>
       </a>
-      <a class="lx-readout nv-kpi" href="{% url 'labtests:my_worklist' %}?view=all">
-        <span class="nv-kpi-l">Tests in progress</span>
-        <span class="nv-kpi-n"><span class="lx-val" data-key="open_tests" data-value="{{ open_tests_count }}">{{ open_tests_count }}</span></span>
-        <span class="nv-kpi-s {% if overdue_tests %}down{% endif %}">{% if overdue_tests %}<span class="lx-val" data-key="overdue" data-value="{{ overdue_tests|length }}">{{ overdue_tests|length }}</span> past due{% else %}None overdue{% endif %}</span>
+      <a class="lx-readout sp-card" href="{% url 'labtests:my_worklist' %}?view=all">
+        <div class="sp-txt">
+          <span class="sp-l">Tests in progress</span>
+          <span class="sp-n"><span class="lx-val" data-key="open_tests" data-value="{{ open_tests_count }}">{{ open_tests_count }}</span></span>
+          <span class="sp-s">{% if overdue_tests %}<em class="down"><span class="lx-val" data-key="overdue" data-value="{{ overdue_tests|length }}">{{ overdue_tests|length }}</span> past due</em>{% else %}None overdue{% endif %}</span>
+        </div>
+        <svg class="sp-chart" data-chart="due" viewBox="0 0 120 56" role="img" aria-label="Open tests by due week; red bars are overdue weeks"></svg>
+        <span class="sp-cap">Due by week · red = overdue</span>
       </a>
-      <a class="lx-readout nv-kpi" href="{% url 'dashboard:analytics_index' %}">
-        <span class="nv-kpi-l">Results within spec</span>
-        <span class="nv-kpi-n">{% if pass_rate is not None %}<span class="lx-val" data-key="pass_rate" data-value="{{ pass_rate }}" data-decimals="1">{{ pass_rate }}</span><small>%</small>{% else %}–{% endif %}</span>
-        <span class="nv-kpi-s">{% if pass_rate is not None %}{{ pass_count }} passed · {{ fail_count }} failed{% else %}No results with a spec yet{% endif %}</span>
+      <a class="lx-readout sp-card" href="{% url 'dashboard:analytics_index' %}">
+        <div class="sp-txt">
+          <span class="sp-l">Results within spec</span>
+          <span class="sp-n">{% if pass_rate is not None %}<span class="lx-val" data-key="pass_rate" data-value="{{ pass_rate }}" data-decimals="1">{{ pass_rate }}</span><small>%</small>{% else %}–{% endif %}</span>
+          <span class="sp-s">{% if pass_rate is not None %}{{ pass_count }} passed · {{ fail_count }} failed{% else %}No results with a spec yet{% endif %}</span>
+        </div>
+        <svg class="sp-chart" data-chart="pass" viewBox="0 0 120 56" role="img" aria-label="Weekly pass rate"></svg>
+        <span class="sp-cap">Weekly pass rate</span>
       </a>
-      <a class="lx-readout nv-kpi" href="{% url 'samples:list' %}?status=COMPLETE">
-        <span class="nv-kpi-l">Avg. days to complete</span>
-        <span class="nv-kpi-n">{% if avg_turnaround is not None %}<span class="lx-val" data-key="avg_turnaround" data-value="{{ avg_turnaround }}" data-decimals="1">{{ avg_turnaround }}</span><small>d</small>{% else %}–{% endif %}</span>
-        <span class="nv-kpi-s">{{ certs_month }} certificate{{ certs_month|pluralize }} this month</span>
+      <a class="lx-readout sp-card" href="{% url 'samples:list' %}?status=COMPLETE">
+        <div class="sp-txt">
+          <span class="sp-l">Avg. days to complete</span>
+          <span class="sp-n">{% if avg_turnaround is not None %}<span class="lx-val" data-key="avg_turnaround" data-value="{{ avg_turnaround }}" data-decimals="1">{{ avg_turnaround }}</span><small>d</small>{% else %}–{% endif %}</span>
+          <span class="sp-s">{% if tat.n %}typical {{ tat.median }} d · 9 in 10 within {{ tat.p90 }} d{% else %}No completed samples yet{% endif %}</span>
+        </div>
+        <svg class="sp-chart" data-chart="tat" viewBox="0 0 120 56" role="img" aria-label="Completed samples grouped by days to complete"></svg>
+        <span class="sp-cap">Samples by days taken</span>
       </a>
     </div>
   </section>
