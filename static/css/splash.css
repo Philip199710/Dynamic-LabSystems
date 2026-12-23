@@ -14,19 +14,23 @@ html.dl-splash-seen .dl-splash { display: none; }
 
 .dl-splash-inner { display: flex; flex-direction: column; align-items: center; }
 
-/* Flask logo: the glass draws itself, the liquid fills up, a few bubbles rise. */
-.dl-flask { width: 104px; height: 104px; overflow: visible; }
-.dl-glass {
-  fill: none; stroke: #1e2a44; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round;
+/* Logo: the outer D draws itself, the inner D fades in, the liquid rises in the flask, bubbles fizz, the red square drops in. */
+.dl-flask { width: 108px; height: 108px; overflow: visible; }
+.dl-outer {
+  fill: none; stroke: #1e2a44; stroke-width: 3.6; stroke-linejoin: round;
   stroke-dasharray: 100; stroke-dashoffset: 100;
-  animation: dl-draw 0.9s cubic-bezier(.65,0,.35,1) 0.1s forwards;
+  animation: dl-draw 0.8s cubic-bezier(.65,0,.35,1) 0.1s forwards;
 }
+.dl-inner { fill: #1e2a44; opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(.92);
+  animation: dl-inner-in 0.45s cubic-bezier(.2,.8,.2,1) 0.55s forwards; }
 .dl-liquid { fill: #e5573f; }
-.dl-level { transform: translateY(28px); animation: dl-fill 0.7s cubic-bezier(.3,.7,.3,1) 0.75s forwards; }
+.dl-level { transform: translateY(27px); animation: dl-fill 0.6s cubic-bezier(.3,.7,.3,1) 0.85s forwards; }
 .dl-bubble { fill: #fff; opacity: 0; transform-box: fill-box; transform-origin: center; }
-.dl-bubble-1 { animation: dl-rise 1.1s ease-out 1.25s infinite; }
-.dl-bubble-2 { animation: dl-rise 1.1s ease-out 1.55s infinite; }
-.dl-bubble-3 { animation: dl-rise 1.1s ease-out 1.85s infinite; }
+.dl-bubble-1 { animation: dl-rise 1.1s ease-out 1.3s infinite; }
+.dl-bubble-2 { animation: dl-rise 1.1s ease-out 1.6s infinite; }
+.dl-bubble-3 { animation: dl-rise 1.1s ease-out 1.9s infinite; }
+.dl-square { fill: #e5573f; transform-box: fill-box; transform-origin: center; transform: translateY(-10px) scale(.4); opacity: 0;
+  animation: dl-drop 0.45s cubic-bezier(.34,1.56,.64,1) 1.0s forwards; }
 
 .dl-word {
   margin-top: 20px; font-size: 26px; font-weight: 700; letter-spacing: -0.01em;
@@ -60,13 +64,16 @@ html.dl-splash-seen .dl-splash { display: none; }
 @keyframes dl-fade-in { to { opacity: 1; } }
 @keyframes dl-word-in { to { opacity: 1; transform: none; } }
 @keyframes dl-fill { to { transform: translateY(0); } }
-@keyframes dl-rise { 0% { opacity: 0; transform: translateY(0) scale(.6); } 20% { opacity: .95; } 80% { opacity: .9; } 100% { opacity: 0; transform: translateY(-4.2px) scale(1.1); } }
+@keyframes dl-inner-in { to { opacity: 1; transform: none; } }
+@keyframes dl-drop { to { opacity: 1; transform: none; } }
+@keyframes dl-rise { 0% { opacity: 0; transform: translateY(0) scale(.6); } 20% { opacity: .95; } 80% { opacity: .9; } 100% { opacity: 0; transform: translateY(-6px) scale(1.1); } }
 @keyframes dl-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
 @keyframes dl-splash-out { to { opacity: 0; transform: scale(1.04); visibility: hidden; } }
 @keyframes dl-splash-failsafe { to { opacity: 0; visibility: hidden; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .dl-glass { animation: none; stroke-dashoffset: 0; }
+  .dl-outer { animation: none; stroke-dashoffset: 0; }
+  .dl-inner, .dl-square { animation: none; opacity: 1; transform: none; }
   .dl-level { animation: none; transform: none; }
   .dl-bubble { animation: none; }
   .dl-word, .dl-tag, .dl-bar { animation: dl-fade-in 0.3s ease forwards; transform: none; }

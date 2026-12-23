@@ -1,0 +1,41 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% if valid %}Certificate {{ certificate.certificate_number }} verified{% else %}Certificate not found{% endif %} · Dynamic LabSystems</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/lab-mark.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <main class="login-wrap">
+    <div class="login-card vf-card">
+      <div class="login-logo">{% include "partials/lab_logo.html" with size="lg" %}</div>
+      {% if valid %}
+      <p class="vf-status vf-ok"><span aria-hidden="true">&#10003;</span> Genuine certificate</p>
+      <h1>{{ certificate.certificate_number }}</h1>
+      <p class="help vf-lead">Issued by <strong>{{ lab_name }}</strong> on {{ certificate.issued_at|date:"j F Y" }}. The details below are the laboratory's own record. If your copy differs in any way, contact the laboratory.</p>
+      <table class="compact vf-kv">
+        <tr><th scope="row">Sample</th><td class="mono">{{ sample.sample_id }}</td></tr>
+        <tr><th scope="row">Product</th><td>{{ sample.fuel_type.name }}</td></tr>
+        <tr><th scope="row">Customer</th><td>{% if sample.client %}{{ sample.client.name }}{% else %}{{ sample.source }}{% endif %}</td></tr>
+        <tr><th scope="row">Received</th><td>{{ sample.date_received|date:"j M Y" }}</td></tr>
+        <tr><th scope="row">Approved by</th><td>{{ issuer_name }}{% if issuer_role %} <span class="muted">({{ issuer_role }})</span>{% endif %}</td></tr>
+        <tr><th scope="row">Conclusion</th><td>{% if summary.out %}<strong class="vf-bad">Does not conform: {{ summary.out }} out of specification</strong>{% elif summary.within %}<strong class="vf-good">Conforms to specification</strong>{% else %}Results reported without a specification{% endif %}</td></tr>
+      </table>
+      <table class="compact vf-results">
+        <thead><tr><th scope="col">Test</th><th scope="col" class="text-right">Result</th><th scope="col">Verdict</th></tr></thead>
+        <tbody>{% for r in rows %}<tr><td>{{ r.test_method.name }}<br><span class="muted">{{ r.test_method.standard_reference }}</span></td>
+          <td class="text-right mono">{% if r.result %}{{ r.value_display }}{% if r.uncertainty_display %} &plusmn; {{ r.uncertainty_display }}{% endif %} {{ r.test_method.unit }}{% else %}&mdash;{% endif %}</td>
+          <td>{% if r.verdict == True %}<span class="vf-good">Within spec</span>{% elif r.verdict == False %}<span class="vf-bad">Out of spec</span>{% elif r.result %}Reported{% else %}&mdash;{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% else %}
+      <p class="vf-status vf-no">Not found</p>
+      <h1>We couldn't verify this certificate</h1>
+      <p class="help vf-lead">The link or QR code doesn't match a certificate issued through Dynamic LabSystems{% if number %} (number entered: <span class="mono">{{ number }}</span>){% endif %}. Check the link was copied in full, or contact the laboratory that issued it.</p>
+      {% endif %}
+    </div>
+  </main>
+</body>
+</html>

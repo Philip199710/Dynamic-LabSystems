@@ -9,6 +9,7 @@ from django.views.generic import RedirectView
 
 from accounts.login_views import AdminLoginView, LabLoginView, admin_console
 from accounts.roles import is_dynamic_admin
+from reports import views as reports_views
 
 
 def _dynamic_admins_only(request):
@@ -31,6 +32,7 @@ def healthz(request):
 
 urlpatterns = [
     path("healthz", healthz, name="healthz"),
+    path("verify/<str:number>/<str:token>/", reports_views.verify_certificate, name="verify_certificate"),
     path("admin/login/", RedirectView.as_view(url=reverse_lazy("dynamic_login"), query_string=True)),
     path("admin/", admin.site.urls),
     path("", RedirectView.as_view(pattern_name="dashboard:home", permanent=False)),

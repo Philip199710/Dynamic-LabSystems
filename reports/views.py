@@ -99,6 +99,9 @@ def coa_context(sample):
 
     certificate = getattr(sample, "certificate", None)
     issuer = certificate.issued_by if certificate else None
+    from .verify import qr_png_data_uri, verify_url
+
+    v_url = verify_url(certificate) if certificate else ""
     lab = sample.lab
     bases = {r["test_method"].uncertainty_basis for r in rows if r["uncertainty_display"]}
     return {
@@ -116,6 +119,8 @@ def coa_context(sample):
         "any_uncertainty": any(r["uncertainty_display"] for r in rows),
         "uncertainty_basis": "; ".join(sorted(b for b in bases if b)) or "k = 2, approx. 95% confidence",
         "generated_at": timezone.localtime(),
+        "verify_url": v_url,
+        "verify_qr": qr_png_data_uri(v_url) if v_url.startswith("http") else "",
         "site_name": settings.SITE_NAME,
         "lab": lab,
         "lab_name": lab.name if lab else settings.SITE_NAME,
@@ -166,7 +171,10 @@ def _give_pdf_images_unique_names():
 def build_coa_pdf_bytes(sample):
     """Render a sample's Certificate of Analysis to PDF bytes (None on failure)."""
     _give_pdf_images_unique_names()
-    html = _pdf_safe_html(render_to_string("reports/coa_pdf.html", coa_context(sample)))
+    ctx = coa_context(sample)
+    # The PDF engine reads the watermark straight from disk (only drafts get it).
+    ctx["draft_watermark"] = str(settings.BASE_DIR / "static" / "img" / "coa-draft-watermark.png")
+    html = _pdf_safe_html(render_to_string("reports/coa_pdf.html", ctx))
     out = io.BytesIO()
     status = pisa.CreatePDF(html, dest=out)
     if status.err:
@@ -232,3 +240,18 @@ def issue_certificate(request, pk):
                 + (f" The client has been emailed ({emailed} address{'es' if emailed != 1 else ''})." if emailed else "")
             )
     return redirect("samples:detail", pk=pk)
+
+
+def verify_certificate(request, number, token):
+    """Public page (no sign-in): confirms a certificate is genuine and shows its key details."""
+    from .verify import is_valid
+
+    certificate = None
+    if is_valid(number, token):
+        certificate = (Certificate.objects.select_related("sample", "sample__lab", "sample__fuel_type", "sample__client", "issued_by")
+                       .filter(certificate_number=number).first())
+    if certificate is None:
+        return render(request, "reports/verify.html", {"valid": False, "number": number}, status=404)
+    ctx = coa_context(certificate.sample)
+    ctx["valid"] = True
+    return render(request, "reports/verify.html", ctx)

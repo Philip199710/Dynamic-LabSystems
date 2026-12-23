@@ -348,3 +348,57 @@ class RemindersReportDashboardTests(Base):
         analyst = set(Group.objects.get(name="Analyst").permissions.values_list("codename", flat=True))
         self.assertIn("add_qcrun", analyst)
         self.assertNotIn("change_competence", analyst)
+
+
+@override_settings(GEOIP_LOOKUP=False, SITE_URL="https://labsystems.example")
+class CertificateVerificationTests(Base):
+    def setUp(self):
+        super().setUp()
+        st = SampleTest.objects.create(sample=self.sample, test_method=self.density)
+        TestResult.objects.create(sample_test=st, value=835.2, entered_by=self.analyst)
+        Sample.objects.filter(pk=self.sample.pk).update(status=Sample.STATUS_COMPLETE)
+        self.cert = Certificate.objects.create(sample=self.sample, issued_by=self.mgr)
+
+    def test_issued_certificate_has_a_working_verification_link(self):
+        from reports.verify import verify_path, verify_url
+        from reports.views import coa_context
+
+        ctx = coa_context(self.sample)
+        self.assertEqual(ctx["verify_url"], "https://labsystems.example" + verify_path(self.cert))
+        self.assertTrue(ctx["verify_qr"].startswith("data:image/png;base64,"))
+        page = self.client.get(verify_path(self.cert))  # public: nobody signed in
+        self.assertContains(page, "Genuine certificate")
+        self.assertContains(page, self.cert.certificate_number)
+        self.assertContains(page, "835.2")
+        self.as_user(self.mgr)
+        preview = self.client.get(reverse("reports:coa_preview", args=[self.sample.pk])).content.decode()
+        self.assertIn(verify_url(self.cert), preview)
+        self.assertIn("Verify this certificate", preview)
+
+    def test_tampered_or_guessed_links_are_refused(self):
+        from reports.verify import token
+        bad = reverse("verify_certificate", args=[self.cert.certificate_number, "x" * 16])
+        self.assertContains(self.client.get(bad), "couldn't verify", status_code=404)
+        other = reverse("verify_certificate", args=["COA-2026-9999", token("COA-2026-9999")])
+        self.assertEqual(self.client.get(other).status_code, 404)
+
+    def test_drafts_get_the_watermark_and_no_qr(self):
+        from reports.views import coa_context
+        self.cert.delete()
+        self.sample.refresh_from_db()
+        ctx = coa_context(self.sample)
+        self.assertEqual(ctx["verify_qr"], "")
+        captured = {}
+        import reports.views as rv
+        real = rv.render_to_string
+        with mock.patch.object(rv, "render_to_string", side_effect=lambda t, c: captured.setdefault("html", real(t, c))):
+            rv.build_coa_pdf_bytes(self.sample)
+        self.assertIn("coa-draft-watermark.png", captured["html"])
+
+    def test_portal_clients_can_open_the_verification_page(self):
+        from accounts.models import Client as LabClient, ClientProfile
+        from reports.verify import verify_path
+        buyer = User.objects.create_user("b@x.test", email="b@x.test", password=PW)
+        ClientProfile.objects.create(user=buyer, client=LabClient.objects.create(name="Acme", lab=self.lab), is_approved=True)
+        self.client.force_login(buyer)
+        self.assertEqual(self.client.get(verify_path(self.cert)).status_code, 200)

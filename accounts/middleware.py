@@ -14,7 +14,7 @@ from django.utils.http import http_date
 # this is the actual access boundary; the client-only views additionally
 # scope every query to request.user.client_profile.client so even within
 # /portal/ one client can never see another's samples.
-CLIENT_ALLOWED_PREFIXES = ("/portal/", "/static/", "/media/")
+CLIENT_ALLOWED_PREFIXES = ("/portal/", "/static/", "/media/", "/verify/")
 
 PORTAL_SESSION_COOKIE_NAME = "portal_sessionid"
 PORTAL_PATH_PREFIX = "/portal/"

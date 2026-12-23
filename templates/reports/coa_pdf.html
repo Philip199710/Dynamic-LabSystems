@@ -7,7 +7,8 @@
   /* A4. The header and footer frames repeat on every page; the body flows in between. */
   @page {
     size: a4 portrait;
-    margin: 0;
+    margin: 0;{% if not certificate and draft_watermark %}
+    background-image: url("{{ draft_watermark }}");{% endif %}
     @frame header_frame { -pdf-frame-content: coa-header; left: 1.6cm; width: 17.8cm; top: 1.0cm; height: 3.0cm; }
     @frame content_frame { left: 1.6cm; width: 17.8cm; top: 3.75cm; height: 22.8cm; }
     @frame footer_frame { -pdf-frame-content: coa-footer; left: 1.6cm; width: 17.8cm; top: 26.75cm; height: 2.3cm; }
@@ -69,7 +70,12 @@
   .notes { font-size: 8.3px; color: #475467; margin-top: 6px; }
   .notes p { margin: 2px 0; }
 
-  .sign { width: 100%; margin-top: 14px; }
+  .sign { width: 100%; margin-top: 2px; }
+  .verify { width: 100%; margin-top: 12px; border: 0.6px solid #c9ced8; }
+  .verify td { vertical-align: middle; padding: 6px 8px; font-size: 8.3px; color: #475467; }
+  .verify .qr { width: 2.3cm; }
+  .verify .qr img { width: 2.0cm; height: 2.0cm; }
+  .verify b { color: #1e2a44; }
   .sign td { vertical-align: top; width: 33%; padding-right: 10px; font-size: 8.8px; }
   .sign .lbl { font-size: 7.8px; color: #667085; text-transform: uppercase; letter-spacing: 0.4px; }
   .sign .who { font-weight: bold; margin-top: 3px; }
@@ -130,7 +136,7 @@
 <table class="boxes">
   <tr>
     <td class="box">
-      <div class="h2" style="margin-top:0;">Customer</div>
+      <div class="h2" style="margin-top:0;">1 &nbsp;Customer</div>
       <table class="kv">
         <tr><td class="k">Customer</td><td class="v">{% if sample.client %}{{ sample.client.name }}{% else %}{{ sample.source }}{% endif %}</td></tr>
         {% if sample.client and sample.client.contact_email %}<tr><td class="k">Contact</td><td>{{ sample.client.contact_email }}</td></tr>{% endif %}
@@ -140,7 +146,7 @@
       </table>
     </td>
     <td class="box">
-      <div class="h2" style="margin-top:0;">Sample</div>
+      <div class="h2" style="margin-top:0;">2 &nbsp;Sample</div>
       <table class="kv">
         <tr><td class="k">Lab sample no.</td><td class="v mono">{{ sample.sample_id }}</td></tr>
         <tr><td class="k">Product</td><td class="v">{{ sample.fuel_type.name }}</td></tr>
@@ -153,7 +159,7 @@
   </tr>
 </table>
 
-<div class="h2">Test results</div>
+<div class="h2">3 &nbsp;Test results</div>
 <table class="results">
   <tr>
     <th style="width:36%;">Test &middot; method</th>
@@ -175,6 +181,7 @@
   {% endfor %}
 </table>
 
+<div class="h2">4 &nbsp;Statement of conformity</div>
 <table class="verdict-box">
   <tr><td class="{% if summary.out %}verdict-bad{% elif summary.within %}verdict-ok{% else %}verdict-na{% endif %}">
     <b>{% if summary.pending %}Testing not complete &mdash; {{ summary.pending }} result{{ summary.pending|pluralize }} pending.{% elif summary.out %}Does not conform to specification: {{ summary.out }} result{{ summary.out|pluralize }} out of specification.{% elif summary.within %}Conforms to specification for all {{ summary.within }} test{{ summary.within|pluralize }} with a limit.{% else %}Results reported without a specification.{% endif %}</b>
@@ -187,6 +194,7 @@
   {% if sample.notes %}<p><b>Remarks:</b> {{ sample.notes }}</p>{% endif %}
 </div>
 
+<div class="h2">5 &nbsp;Authorisation</div>
 <table class="sign">
   <tr>
     <td>
@@ -205,6 +213,15 @@
     <td><div class="stamp">Laboratory stamp</div></td>
   </tr>
 </table>
+
+{% if verify_qr %}
+<table class="verify">
+  <tr>
+    <td class="qr"><img src="{{ verify_qr }}" alt=""></td>
+    <td><b>Verify this certificate.</b> Scan the code, or open the address below, to see the laboratory's own record of this certificate and its results. If anything on this copy differs, it is not valid.<br><span class="mono" style="font-size:7.6px;">{{ verify_url }}</span></td>
+  </tr>
+</table>
+{% endif %}
 
 {% if has_trend_charts %}
 <pdf:nextpage>

@@ -730,3 +730,13 @@ a.tr-chip:hover { outline: 2px solid #3d7bff; outline-offset: 1px; }
   .container { max-width: none !important; padding: 0 !important; grid-column: 1 / -1 !important; }
   .card, .mr-kpi { box-shadow: none !important; break-inside: avoid; }
 }
+
+/* ---- Public certificate verification ---- */
+.vf-card { max-width: 560px; }
+.vf-status { display: inline-flex; gap: .4rem; align-items: center; margin: 0 0 .5rem; padding: .25rem .7rem; border-radius: 999px; font-weight: 700; font-size: .85rem; }
+.vf-ok { background: #e8f5ee; color: #0f7a48; } .vf-no { background: #fdecea; color: #b42318; }
+.vf-card h1 { margin: 0 0 .5rem; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1.35rem; }
+.vf-lead { font-size: .92rem; color: var(--ink); margin-bottom: 1rem; line-height: 1.55; }
+.vf-kv th { text-align: left; color: var(--muted); font-weight: 500; width: 34%; }
+.vf-results { margin-top: 1rem; }
+.vf-good { color: #0f7a48; font-weight: 600; } .vf-bad { color: #b42318; font-weight: 600; }

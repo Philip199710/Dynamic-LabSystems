@@ -1,15 +1,26 @@
 {% load static %}<div class="dl-topbar" id="dl-topbar" aria-hidden="true"></div>
 <div class="dl-splash" id="dl-splash" role="status" aria-label="Loading {{ SITE_NAME }}">
   <div class="dl-splash-inner">
-    <svg class="dl-flask" viewBox="0 0 32 32" aria-hidden="true">
+    <svg class="dl-flask" viewBox="0 0 64 64" aria-hidden="true">
       <defs>
-        <clipPath id="dl-flask-level"><rect class="dl-level" x="0" y="0" width="32" height="32"/></clipPath>
+        <mask id="dl-sp-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+          <rect width="64" height="64" fill="#fff"/>
+          <path transform="translate(30.5 32) scale(0.74) translate(-31 -31.75)" d="M24 14.5H36A1.5 1.5 0 0 1 36 17.5H35V26L43.4 44.6A3 3 0 0 1 40.7 49H21.3A3 3 0 0 1 18.6 44.6L27 26V17.5H26A1.5 1.5 0 0 1 24 14.5Z" fill="#000"/>
+          <rect x="0.3" y="49.3" width="14.4" height="14.4" fill="#000"/>
+        </mask>
+        <clipPath id="dl-sp-flask"><path d="M24 14.5H36A1.5 1.5 0 0 1 36 17.5H35V26L43.4 44.6A3 3 0 0 1 40.7 49H21.3A3 3 0 0 1 18.6 44.6L27 26V17.5H26A1.5 1.5 0 0 1 24 14.5Z"/></clipPath>
       </defs>
-      <path class="dl-liquid" clip-path="url(#dl-flask-level)" d="M9.9 19.6H22.1L25 24.8A1.2 1.2 0 0 1 24 26.6H8A1.2 1.2 0 0 1 7 24.8Z"/>
-      <circle class="dl-bubble dl-bubble-1" cx="14.6" cy="23.6" r="0.9"/>
-      <circle class="dl-bubble dl-bubble-2" cx="18.4" cy="24.9" r="0.7"/>
-      <circle class="dl-bubble dl-bubble-3" cx="11.6" cy="24.8" r="0.55"/>
-      <path class="dl-glass" pathLength="100" d="M10.6 4H21.4M13 4V12.6L5.6 25.2A2 2 0 0 0 7.3 28H24.7A2 2 0 0 0 26.4 25.2L19 12.6V4"/>
+      <g mask="url(#dl-sp-mask)">
+        <path class="dl-outer" pathLength="100" d="M6 4.5H32A27.5 27.5 0 0 1 32 59.5H6Z"/>
+        <path class="dl-inner" d="M13 11.5H32A20.5 20.5 0 0 1 32 52.5H13Z"/>
+      </g>
+      <g transform="translate(30.5 32) scale(0.74) translate(-31 -31.75)" clip-path="url(#dl-sp-flask)">
+        <rect class="dl-liquid dl-level" x="0" y="37" width="64" height="27"/>
+        <circle class="dl-bubble dl-bubble-1" cx="28" cy="44" r="1.3"/>
+        <circle class="dl-bubble dl-bubble-2" cx="34" cy="45.5" r="1"/>
+        <circle class="dl-bubble dl-bubble-3" cx="31" cy="42.5" r="0.8"/>
+      </g>
+      <rect class="dl-square" x="1.5" y="50.5" width="12" height="12"/>
     </svg>
     <div class="dl-word">Dynamic LabSystems</div>
     <div class="dl-tag">Laboratory data module</div>

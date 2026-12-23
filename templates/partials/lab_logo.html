@@ -1,8 +1,20 @@
-{# Dynamic LabSystems logo: flask mark + name + module line. Outline follows the text colour, so it works on light and dark backgrounds. #}
+{# Dynamic LabSystems logo: double-line D (outer outline, solid inner D) with a flask cut out of the inner D, and the Dynamic red square. The flask and the gap round the square are see-through, so it works on any background. #}{% with u=uid|default:"a" %}
 <span class="lab-logo{% if size %} lab-logo-{{ size }}{% endif %}">
-  <svg class="lab-mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" focusable="false">
-    <path class="lab-mark-fill" d="M9.9 19.6H22.1L25 24.8A1.2 1.2 0 0 1 24 26.6H8A1.2 1.2 0 0 1 7 24.8Z"/>
-    <path class="lab-mark-line" d="M10.6 4H21.4M13 4V12.6L5.6 25.2A2 2 0 0 0 7.3 28H24.7A2 2 0 0 0 26.4 25.2L19 12.6V4"/>
+  <svg class="lab-mark" viewBox="0 0 64 64" width="30" height="30" aria-hidden="true" focusable="false">
+    <defs>
+      <mask id="lm-{{ u }}" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+        <rect width="64" height="64" fill="#fff"/>
+        <path transform="translate(30.5 32) scale(0.74) translate(-31 -31.75)" d="M24 14.5H36A1.5 1.5 0 0 1 36 17.5H35V26L43.4 44.6A3 3 0 0 1 40.7 49H21.3A3 3 0 0 1 18.6 44.6L27 26V17.5H26A1.5 1.5 0 0 1 24 14.5Z" fill="#000"/>
+        <rect x="0.3" y="49.3" width="14.4" height="14.4" fill="#000"/>
+      </mask>
+      <clipPath id="lc-{{ u }}"><path d="M24 14.5H36A1.5 1.5 0 0 1 36 17.5H35V26L43.4 44.6A3 3 0 0 1 40.7 49H21.3A3 3 0 0 1 18.6 44.6L27 26V17.5H26A1.5 1.5 0 0 1 24 14.5Z"/></clipPath>
+    </defs>
+    <g mask="url(#lm-{{ u }})">
+      <path d="M6 4.5H32A27.5 27.5 0 0 1 32 59.5H6Z" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round"/>
+      <path d="M13 11.5H32A20.5 20.5 0 0 1 32 52.5H13Z" fill="currentColor"/>
+    </g>
+    <g transform="translate(30.5 32) scale(0.74) translate(-31 -31.75)"><rect class="lab-mark-fill" x="0" y="37" width="64" height="27" clip-path="url(#lc-{{ u }})"/></g>
+    <rect class="lab-mark-fill" x="1.5" y="50.5" width="12" height="12"/>
   </svg>
   <span class="lab-word"><b>Dynamic LabSystems</b>{% if not compact %}<small>Laboratory data module</small>{% endif %}</span>
-</span>
+</span>{% endwith %}
