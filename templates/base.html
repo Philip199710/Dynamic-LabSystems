@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/lab-mark.svg' %}">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
   {% if THEME == "c" %}<link rel="stylesheet" href="{% static 'css/theme_c.css' %}">{% endif %}
   {% if THEME == "d" or THEME == "e" %}<link rel="stylesheet" href="{% static 'css/theme_d.css' %}">{% endif %}
@@ -14,10 +15,7 @@
   {% include "partials/splash.html" %}
   {% if user.is_authenticated %}
   <header class="navbar">
-    <div class="brand">
-      <img src="{% static 'img/logo.png' %}" alt="{{ SITE_NAME }}">
-      <span>{{ SITE_NAME }}</span>
-    </div>
+    <a class="brand" href="{% url 'dashboard:home' %}" aria-label="{{ SITE_NAME }} home">{% include "partials/lab_logo.html" %}</a>
     {% if THEME != "a" and CURRENT_LAB and not user.client_profile %}<p class="rail-lab"><strong>{{ CURRENT_LAB.name }}</strong><span>{{ CURRENT_LAB.code }}</span></p>{% endif %}
     <button type="button" class="nav-toggle" aria-label="Menu" aria-expanded="false" onclick="var h=this.closest('.navbar');var o=h.classList.toggle('open');this.setAttribute('aria-expanded',o)">
       <span></span><span></span><span></span>{% if CHAT_UNREAD %}<i class="nav-toggle-dot"></i>{% endif %}
@@ -76,10 +74,7 @@
 
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <div class="site-footer-brand">
-        <img src="{% static 'img/logo.png' %}" alt="{{ SITE_NAME }}">
-        <span>{{ SITE_NAME }}</span>
-      </div>
+      <div class="site-footer-brand">{% include "partials/lab_logo.html" with compact=1 size="sm" %}</div>
       <p class="site-footer-tag">Internal fuel &amp; petroleum testing LIMS</p>
       <p class="site-footer-copy">&copy; {% now "Y" %} {{ SITE_NAME }}. All rights reserved.</p>
     </div>

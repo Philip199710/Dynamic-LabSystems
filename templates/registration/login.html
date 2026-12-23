@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in · {{ SITE_NAME }}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/lab-mark.svg' %}">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
   {% include "partials/splash_head.html" %}
 </head>
@@ -11,7 +12,7 @@
   {% include "partials/splash.html" %}
   <div class="login-wrap">
     <div class="login-card">
-      <img src="{% static 'img/logo.png' %}" alt="{{ SITE_NAME }}">
+      <div class="login-logo">{% include "partials/lab_logo.html" with size="lg" %}</div>
       <h1>Sign in to {{ SITE_NAME }}</h1>
       <p class="login-kicker">Lab staff sign-in</p>
       {% for m in messages %}<p class="help" style="color:#b8860b;">{{ m }}</p>{% endfor %}

@@ -521,3 +521,26 @@ a.nv-kpi:hover { background: rgba(255,255,255,.12); border-color: rgba(159,195,2
   .nv-actions .nv-btn { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) { a.nv-kpi:hover, .nv-btn:active { transform: none; } }
+
+/* ---- Dynamic LabSystems logo (flask mark + name) ---- */
+.lab-logo { display: inline-flex; align-items: center; gap: .6rem; color: var(--navy, #1e2a44); line-height: 1; text-decoration: none; }
+.lab-mark { width: 30px; height: 30px; flex: none; overflow: visible; }
+.lab-mark-line { fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.lab-mark-fill { fill: #e5573f; }
+.lab-word { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.lab-word b { font-weight: 700; font-size: 1.08rem; letter-spacing: -.01em; color: inherit; white-space: nowrap; }
+.lab-word small { font-size: .74rem; font-weight: 500; letter-spacing: .01em; opacity: .72; white-space: nowrap; }
+.lab-logo-sm { gap: .45rem; } .lab-logo-sm .lab-mark { width: 20px; height: 20px; } .lab-logo-sm .lab-word b { font-size: .88rem; }
+.lab-logo-lg { gap: .8rem; } .lab-logo-lg .lab-mark { width: 44px; height: 44px; } .lab-logo-lg .lab-word b { font-size: 1.45rem; } .lab-logo-lg .lab-word small { font-size: .9rem; }
+.login-logo { display: flex; justify-content: center; margin: 0 0 1.5rem; }
+.login-logo .lab-word { text-align: left; }
+/* In the header the logo sits on navy, so it turns white */
+.navbar a.brand { text-decoration: none; color: #fff; }
+.navbar .brand .lab-logo { color: #fff; }
+.navbar .brand .lab-word b { font-size: 1.05rem; color: #fff; }
+.navbar .brand .lab-word small { font-size: .7rem; color: #c3cde0; opacity: 1; }
+.site-footer-brand .lab-logo { color: var(--navy, #1e2a44); }
+@media (max-width: 760px) { .navbar .brand .lab-word small { display: none; } }
+/* Light left rail (theme E) */
+.theme-e .navbar .brand .lab-logo, .theme-e .navbar .brand .lab-word b { color: var(--d-ink); }
+.theme-e .navbar .brand .lab-word small { color: var(--d-sub, #5b6472); }

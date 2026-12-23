@@ -1,0 +1,8 @@
+{# Dynamic LabSystems logo: flask mark + name + module line. Outline follows the text colour, so it works on light and dark backgrounds. #}
+<span class="lab-logo{% if size %} lab-logo-{{ size }}{% endif %}">
+  <svg class="lab-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <path class="lab-mark-fill" d="M9.9 19.6H22.1L25 24.8A1.2 1.2 0 0 1 24 26.6H8A1.2 1.2 0 0 1 7 24.8Z"/>
+    <path class="lab-mark-line" d="M10.6 4H21.4M13 4V12.6L5.6 25.2A2 2 0 0 0 7.3 28H24.7A2 2 0 0 0 26.4 25.2L19 12.6V4"/>
+  </svg>
+  <span class="lab-word"><b>Dynamic LabSystems</b>{% if not compact %}<small>Laboratory data module</small>{% endif %}</span>
+</span>
