@@ -7,25 +7,31 @@
     <p class="subtitle">Lab equipment registry and calibration status.</p>
   </div>
 </div>
+{% if instruments %}
+<div class="cal-summary" role="list">
+  <div class="cal-chip cal-overdue{% if not counts.overdue %} is-zero{% endif %}" role="listitem"><strong>{{ counts.overdue }}</strong> overdue</div>
+  <div class="cal-chip cal-none{% if not counts.none %} is-zero{% endif %}" role="listitem"><strong>{{ counts.none }}</strong> no calibration on record</div>
+  <div class="cal-chip cal-soon{% if not counts.soon %} is-zero{% endif %}" role="listitem"><strong>{{ counts.soon }}</strong> due within 30 days</div>
+  <div class="cal-chip cal-ok" role="listitem"><strong>{{ counts.ok }}</strong> calibrated</div>
+  {% if counts.out %}<div class="cal-chip cal-out" role="listitem"><strong>{{ counts.out }}</strong> out of service</div>{% endif %}
+</div>
+{% endif %}
 <div class="card">
+  <div class="table-scroll">
   <table>
-    <tr><th>Instrument</th><th>Measures</th><th>ASTM standard</th><th>Temperature range</th><th>Status</th><th>Last calibrated</th><th>Calibration due</th><th><span class="sr-only">Actions</span></th></tr>
+    <tr><th>Instrument</th><th>Measures</th><th>ASTM standard</th><th>Calibration</th><th><span class="sr-only">Actions</span></th></tr>
     {% for i in instruments %}
     <tr>
-      <td><a href="{% url 'catalog:instrument_detail' i.pk %}">{{ i.name }}</a></td>
+      <td><a href="{% url 'catalog:instrument_detail' i.pk %}"><strong>{{ i.name }}</strong></a>{% if i.temperature_range %}<div class="muted small">{{ i.temperature_range }}</div>{% endif %}</td>
       <td>{{ i.instrument_type|default:"—" }}</td>
-      <td>{% regroup i.test_methods.all|dictsort:"standard_reference" by standard_reference as stds %}{% for s in stds %}<span class="badge" style="background:#eceef3;white-space:nowrap;">{{ s.grouper }}</span> {% empty %}<span class="muted">—</span>{% endfor %}</td>
-      <td class="muted">{{ i.temperature_range|default:"—" }}</td>
-      <td><span class="badge {% if i.status == 'ACTIVE' %}complete{% else %}disposed{% endif %}">{{ i.get_status_display }}</span></td>
-      <td>{{ i.last_calibrated_at|default:"—" }}</td>
-      <td{% if i.calibration_overdue %} style="color:#c62a21;font-weight:600;"{% endif %}>
-        {{ i.calibration_due_date|default:"—" }}{% if i.calibration_overdue %} <span class="badge fail">OVERDUE</span>{% endif %}
-      </td>
-      <td><a href="{% url 'catalog:instrument_detail' i.pk %}" class="btn small secondary">View</a></td>
+      <td>{% regroup i.test_methods.all|dictsort:"standard_reference" by standard_reference as stds %}{% for s in stds %}<span class="std-tag">{{ s.grouper }}</span> {% empty %}<span class="muted">&mdash;</span>{% endfor %}</td>
+      <td><span class="cal-badge cal-{{ i.calibration_state }}">{{ i.calibration_label }}</span>{% if i.last_calibrated_at and i.calibration_state != "none" %}<div class="muted small">last done {{ i.last_calibrated_at|date:"j M Y" }}</div>{% endif %}</td>
+      <td><a href="{% url 'catalog:instrument_detail' i.pk %}" class="btn small {% if i.calibration_state == 'overdue' or i.calibration_state == 'none' %}secondary{% else %}ghost{% endif %}">{% if i.calibration_state == "overdue" or i.calibration_state == "none" %}Record calibration{% else %}View{% endif %}</a></td>
     </tr>
     {% empty %}
-    <tr><td colspan="8"><p class="empty">No instruments on file.</p></td></tr>
+    <tr><td colspan="5"><div class="empty-state"><strong>No instruments on file yet.</strong><span>Add your lab's equipment in data administration so results can be linked to the instrument that produced them.</span></div></td></tr>
     {% endfor %}
   </table>
+  </div>
 </div>
 {% endblock %}

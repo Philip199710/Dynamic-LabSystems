@@ -74,17 +74,71 @@ def enter_result(request, pk):
                 result.notes = f"{result.notes}\n{note}".strip() if result.notes else note
             result.record(request.user)
             verdict = result.pass_fail
+            shown = f"{result.value_display} {method.unit}"
             if verdict is False:
-                messages.warning(request, f"Result recorded — OUT OF SPEC for {sample_test.test_method.name}.")
+                messages.warning(request, f"Result recorded: {method.name} {shown}, OUT OF SPEC.")
             else:
-                messages.success(request, f"Result recorded for {sample_test.test_method.name}.")
+                messages.success(request, f"Result recorded: {method.name} {shown}.")
+            if request.POST.get("then") == "next":
+                nxt = _next_open_test(request, sample_test)
+                if nxt is not None:
+                    return redirect("labtests:enter_result", pk=nxt.pk)
+                messages.info(request, "No more open tests: your worklist is clear.")
+                return redirect("labtests:my_worklist")
             return redirect("samples:detail", pk=sample_test.sample_id)
     else:
         form = ResultEntryForm(instance=existing, sample_test=sample_test)
     return render(request, "labtests/result_form.html", {
         "form": form, "sample_test": sample_test, "blocked": blocked, "authorised": authorised,
         "qc": qc, "qc_out": bool(qc and qc.status == QCRun.STATUS_OUT),
+        "has_next": _next_open_test(request, sample_test) is not None,
     })
+
+
+def _next_open_test(request, current):
+    """The test to enter next: the next open one on the same sample, else the next on my worklist."""
+    open_tests = (scoped(SampleTest.objects, request, "sample__lab")
+                  .filter(testresult__isnull=True).exclude(pk=current.pk)
+                  .exclude(sample__status=Sample.STATUS_DISPOSED))
+    same = open_tests.filter(sample_id=current.sample_id).order_by("pk").first()
+    if same is not None:
+        return same
+    return open_tests.filter(assigned_to=request.user).order_by("due_date", "pk").first()
+
+
+@login_required
+def preview_result(request, pk):
+    """What the typed readings would be reported as, without saving (for the live preview)."""
+    from django.http import JsonResponse
+
+    sample_test = get_object_or_404(scoped(SampleTest.objects.select_related("sample", "sample__fuel_type", "test_method"),
+                                           request, "sample__lab"), pk=pk)
+    if request.method != "POST":
+        return JsonResponse({"ok": False}, status=405)
+    method = sample_test.test_method
+    form = ResultEntryForm(request.POST, instance=sample_test.result, sample_test=sample_test)
+    data = {"ok": False, "unit": method.unit}
+    if form.is_valid() and form.raw_value is not None:
+        reported = form.cleaned_data["value"]
+        limit = sample_test.spec_limit
+        verdict = limit.evaluate(reported) if limit is not None else None
+        data.update(
+            ok=True, reported=method.format_value(reported), raw=form.raw_value,
+            raw_display=f"{form.raw_value:.6g}",
+            verdict={True: "pass", False: "fail", None: "none"}[verdict],
+            spec=(limit.range_display() if limit is not None and limit.has_bounds else ""),
+            readings=len(form.raw_inputs.get("readings") or []),
+            repeatability_exceeded=form.repeatability_exceeded,
+            corrected=any(k in form.raw_inputs for k in ("pressure_kpa", "density_15", "water_ug")),
+        )
+    else:
+        msgs = [str(e) for errs in form.errors.values() for e in errs
+                if "required" not in str(e).lower() and str(e) != "Enter the result."]
+        data["message"] = msgs[0] if msgs else ""
+    inst = form.cleaned_data.get("instrument") if hasattr(form, "cleaned_data") else None
+    if inst is not None and inst.calibration_state in ("overdue", "none"):
+        data["instrument_warning"] = f"{inst.name}: {inst.calibration_label.lower()}."
+    return JsonResponse(data)
 
 
 WORKLIST_VIEWS = [

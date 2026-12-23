@@ -40,12 +40,34 @@ def sample_list(request):
         if exact:
             return redirect("samples:detail", pk=exact.pk)
     page, keep = paginate(request, samples)
+    _attach_test_progress(page.object_list)
     return render(
         request,
         "samples/sample_list.html",
         {"samples": page.object_list, "page": page, "keep": keep, "total": page.paginator.count,
          "status_choices": Sample.STATUS_CHOICES, "current_status": status, "q": q},
     )
+
+
+def _attach_test_progress(samples):
+    """Give each listed sample t_total / t_done / t_fail (tests, results entered, out of spec)."""
+    from labtests.models import SampleTest
+
+    samples = list(samples)
+    by_id = {s.pk: s for s in samples}
+    for s in samples:
+        s.t_total = s.t_done = s.t_fail = 0
+    if not by_id:
+        return
+    tests = prime_spec_limits(SampleTest.objects.filter(sample_id__in=by_id)
+                              .select_related("sample", "test_method", "testresult"))
+    for t in tests:
+        s = by_id[t.sample_id]
+        s.t_total += 1
+        if t.result is not None:
+            s.t_done += 1
+            if t.result.pass_fail is False:
+                s.t_fail += 1
 
 
 @login_required
@@ -95,6 +117,11 @@ def sample_detail(request, pk):
             "assign_form": assign_form,
             "available_methods": available_methods,
             "packages": _packages_for(sample),
+            "tests_total": len(tests),
+            "tests_done": sum(1 for t in tests if t.result is not None),
+            "tests_failed": sum(1 for t in tests if t.result is not None and t.result.pass_fail is False),
+            "next_open": next((t for t in tests if t.result is None), None),
+            "all_done": bool(tests) and all(t.result is not None for t in tests),
         },
     )
 

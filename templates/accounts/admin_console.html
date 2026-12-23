@@ -65,7 +65,7 @@
 <div class="card">
     <p class="section-title">Security alerts (last 7 days)</p>
     {% for e in flagged %}
-      <div class="feed-row"><span><strong>{{ e.username }}</strong> <span class="muted">{{ e.lab.code|default:"Dynamic" }}</span><br><span class="muted">{% if e.new_network %}New network{% else %}{{ e.get_outcome_display }}{% endif %} · {{ e.place|default:e.ip|default:"unknown" }}</span></span><span class="muted">{{ e.created_at|date:"d M H:i" }}</span></div>
+      <div class="feed-row"><span><strong>{{ e.username }}</strong> <span class="muted">{{ e.lab.code|default:"Dynamic" }}</span><br><span class="muted">{% if e.new_network %}New network{% else %}{{ e.get_outcome_display }}{% endif %} · {{ e.place|default:e.ip|default:"unknown" }}</span></span><span class="muted">{{ e.created_at|date:"j M, H:i" }}</span></div>
     {% empty %}<p class="empty">No new-network or blocked sign-ins.</p>{% endfor %}
     <p class="card-foot"><a href="{% url 'labs:signins' %}">Full sign-in log &rarr;</a></p>
   </div>

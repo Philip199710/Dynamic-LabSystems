@@ -214,3 +214,10 @@ body.theme-d { display: grid; grid-template-columns: 252px minmax(0, 1fr); grid-
 @media (prefers-reduced-motion: reduce) {
   .theme-d .btn:active { transform: none; }
 }
+
+/* Lighter in-table buttons (Edit, Open, View) */
+.theme-d .btn.ghost, .theme-d a.btn.ghost { background: transparent; color: var(--d-ink); border-color: transparent; box-shadow: none; }
+.theme-d .btn.ghost:hover, .theme-d a.btn.ghost:hover { background: #f0f1f6; color: var(--d-ink); border-color: var(--d-rule); }
+.theme-d .card-head { margin: 0 -1.5rem 1.1rem; padding: 0 1.5rem .8rem; border-bottom: 1px solid var(--d-hair-2); }
+.theme-d .card-head .section-title { margin: 0; padding: 0; border-bottom: 0; }
+@media (max-width: 720px) { .theme-d .card-head { margin: 0 -1.1rem 1rem; padding: 0 1.1rem .75rem; } }

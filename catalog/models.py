@@ -191,6 +191,38 @@ class Instrument(models.Model):
 
         return bool(self.calibration_due_date and self.calibration_due_date < timezone.localdate())
 
+    CAL_DUE_SOON_DAYS = 30
+
+    @property
+    def calibration_state(self):
+        """One of: out (out of service), overdue, none (no calibration on record), soon (due within 30 days), ok."""
+        from django.utils import timezone
+
+        if self.status == self.STATUS_OUT_OF_SERVICE:
+            return "out"
+        if self.calibration_overdue:
+            return "overdue"
+        if not self.last_calibrated_at:
+            return "none"
+        if self.calibration_due_date and (self.calibration_due_date - timezone.localdate()).days <= self.CAL_DUE_SOON_DAYS:
+            return "soon"
+        return "ok"
+
+    @property
+    def calibration_label(self):
+        state = self.calibration_state
+        if state == "out":
+            return "Out of service"
+        if state == "overdue":
+            return f"Overdue since {self.calibration_due_date.day} {self.calibration_due_date:%b %Y}"
+        if state == "none":
+            return "No calibration on record"
+        if state == "soon":
+            return f"Due {self.calibration_due_date.day} {self.calibration_due_date:%b %Y}"
+        if self.calibration_due_date:
+            return f"Calibrated until {self.calibration_due_date.day} {self.calibration_due_date:%b %Y}"
+        return f"Calibrated {self.last_calibrated_at.day} {self.last_calibrated_at:%b %Y}"
+
     def sync_calibration_cache(self):
         """Refresh last_calibrated_at/calibration_due_date from calibration history.
 

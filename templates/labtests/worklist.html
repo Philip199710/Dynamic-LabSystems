@@ -30,14 +30,20 @@
     <thead><tr><th scope="col">Sample</th><th scope="col">Fuel type</th><th scope="col">Test</th>{% if show_analyst %}<th scope="col">Analyst</th>{% endif %}<th scope="col">Due</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
     <tbody>
     {% for t in tests %}
-    <tr>
+    {% ifchanged t.sample_id %}{% if not forloop.first %}<tr class="wl-gap" aria-hidden="true"><td colspan="{% if show_analyst %}7{% else %}6{% endif %}"></td></tr>{% endif %}{% endifchanged %}
+    <tr data-search="{{ t.sample.sample_id }} {{ t.sample.fuel_type.name }} {{ t.test_method.name }} {{ t.assigned_to.get_username|default:'' }} {{ t.assigned_to.get_full_name|default:'' }}">
+      {% ifchanged t.sample_id %}
       <td><a href="{% url 'samples:detail' t.sample_id %}" class="id-link">{{ t.sample.sample_id }}</a></td>
       <td>{{ t.sample.fuel_type.name }}</td>
+      {% else %}
+      <td><span class="sr-only">{{ t.sample.sample_id }} (same sample)</span><span class="wl-same" aria-hidden="true"></span></td>
+      <td></td>
+      {% endifchanged %}
       <td>{{ t.test_method.name }}</td>
       {% if show_analyst %}<td>{% if t.assigned_to %}{{ t.assigned_to.get_full_name|default:t.assigned_to.get_username }}{% else %}<span class="muted">Unassigned</span>{% endif %}</td>{% endif %}
-      <td class="wl-due{% if t.overdue %} is-late{% endif %}">{{ t.due_date|default:"—" }}{% if t.overdue %}<small>{{ t.due_date|timesince:today }} late</small>{% endif %}</td>
+      <td class="wl-due{% if t.overdue %} is-late{% endif %}">{{ t.due_date|date:"j M Y"|default:"—" }}{% if t.overdue %}<small>{{ t.due_date|timesince:today }} late</small>{% endif %}</td>
       <td><span class="badge {{ t.status|lower }}">{{ t.get_status_display }}</span></td>
-      <td class="text-right"><a href="{% url 'labtests:enter_result' t.pk %}" class="btn small">Enter result</a></td>
+      <td class="text-right"><a href="{% url 'labtests:enter_result' t.pk %}" class="btn small secondary">Enter result</a></td>
     </tr>
     {% endfor %}
     </tbody>
@@ -47,17 +53,19 @@
   {% include "partials/pager.html" %}
   <script>
   (function () {
-    var box = document.getElementById("wl-search"), rows = document.querySelectorAll("#wl-table tbody tr");
+    var box = document.getElementById("wl-search"), rows = document.querySelectorAll("#wl-table tbody tr[data-search]");
+    var gaps = document.querySelectorAll("#wl-table tbody tr.wl-gap");
     var none = document.getElementById("wl-none"), count = document.getElementById("wl-count");
     box.addEventListener("input", function () {
       var q = box.value.trim().toLowerCase(), n = 0;
-      rows.forEach(function (r) { var hit = !q || r.textContent.toLowerCase().indexOf(q) !== -1; r.hidden = !hit; if (hit) n++; });
+      rows.forEach(function (r) { var hit = !q || r.getAttribute("data-search").toLowerCase().indexOf(q) !== -1; r.hidden = !hit; if (hit) n++; });
+      gaps.forEach(function (g) { g.hidden = !!q; });
       none.hidden = n > 0; count.textContent = n + " shown";
     });
   })();
   </script>
   {% else %}
-  <p class="empty">{% if q %}No open tests match &ldquo;{{ q }}&rdquo;.{% elif view == "mine" %}Nothing is assigned to you right now. <a href="?view=all">See all open tests</a>.{% elif view == "overdue" %}No overdue tests. Everything is on schedule.{% elif view == "unassigned" %}Every open test has someone assigned.{% else %}No open tests in this lab.{% endif %}</p>
+  <p class="empty">{% if q %}No open tests match &ldquo;{{ q }}&rdquo;.{% elif view == "mine" %}Nothing is assigned to you right now. <a href="?view=all">See all open tests</a>.{% elif view == "overdue" %}No overdue tests: everything is on schedule.{% elif view == "unassigned" %}Every open test has someone assigned.{% else %}No open tests in this lab.{% endif %}</p>
   {% endif %}
 </div>
 {% endblock %}

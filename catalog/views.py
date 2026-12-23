@@ -12,8 +12,11 @@ from .models import Instrument
 
 @login_required
 def instrument_list(request):
-    instruments = scoped(Instrument.objects.prefetch_related("test_methods"), request).order_by("name")
-    return render(request, "catalog/instrument_list.html", {"instruments": instruments})
+    instruments = list(scoped(Instrument.objects.prefetch_related("test_methods"), request).order_by("name"))
+    order = {"overdue": 0, "none": 1, "soon": 2, "out": 3, "ok": 4}
+    instruments.sort(key=lambda i: (order[i.calibration_state], i.name.lower()))
+    counts = {k: sum(1 for i in instruments if i.calibration_state == k) for k in order}
+    return render(request, "catalog/instrument_list.html", {"instruments": instruments, "counts": counts})
 
 
 @login_required

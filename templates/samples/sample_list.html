@@ -43,16 +43,22 @@
   </form>
   {% if samples %}
   <table id="sample-table">
-    <thead><tr><th scope="col">Sample ID</th><th scope="col">Fuel type</th><th scope="col">Source</th><th scope="col">Received</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead>
+    <thead><tr><th scope="col">Sample ID</th><th scope="col">Fuel type</th><th scope="col">Source</th><th scope="col">Received</th><th scope="col">Status</th><th scope="col">Tests</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead>
     <tbody>
     {% for s in samples %}
     <tr>
       <td><a href="{% url 'samples:detail' s.pk %}" class="id-link">{{ s.sample_id }}</a></td>
       <td>{{ s.fuel_type.name }}</td>
       <td>{{ s.source }}</td>
-      <td>{{ s.date_received }}</td>
+      <td>{{ s.date_received|date:"j M Y" }}</td>
       <td><span class="badge {{ s.status|lower }}">{{ s.get_status_display }}</span></td>
-      <td class="text-right"><a href="{% url 'samples:detail' s.pk %}" class="btn small secondary">Open</a></td>
+      <td class="nowrap">{% if s.t_total %}
+        <span class="progress" aria-hidden="true"><span style="width:{% widthratio s.t_done s.t_total 100 %}%"></span></span>
+        <span class="progress-text">{{ s.t_done }}/{{ s.t_total }}</span>
+        {% if s.t_fail %}<span class="outcome outcome-fail">{{ s.t_fail }} out of spec</span>{% elif s.t_done == s.t_total %}<span class="outcome outcome-pass">all in spec</span>{% endif %}
+        <span class="sr-only">{{ s.t_done }} of {{ s.t_total }} tests done</span>
+      {% else %}<span class="muted">none yet</span>{% endif %}</td>
+      <td class="text-right"><a href="{% url 'samples:detail' s.pk %}" class="btn small ghost">Open</a></td>
     </tr>
     {% endfor %}
     </tbody>
@@ -71,7 +77,9 @@
   })();
   </script>
   {% else %}
-  <p class="empty">{% if q %}No samples match &ldquo;{{ q }}&rdquo;.{% else %}No samples match this filter.{% endif %}</p>
+  {% if q %}<p class="empty">No samples match &ldquo;{{ q }}&rdquo;. <a href="{% url 'samples:list' %}">Show all samples</a></p>
+  {% elif current_status %}<p class="empty">No samples with this status right now.</p>
+  {% else %}<div class="empty-state"><strong>No samples registered yet.</strong><span>Register the first sample when it arrives: it gets an ID and a label, and you can assign a test package in the same step.</span><a href="{% url 'samples:create' %}" class="btn small">+ Register sample</a></div>{% endif %}
   {% endif %}
 </div>
 {% endblock %}

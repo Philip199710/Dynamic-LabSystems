@@ -6,94 +6,103 @@
     <h1>{{ sample.sample_id }} <span class="badge {{ sample.status|lower }}">{{ sample.get_status_display }}</span></h1>
     <p class="subtitle">
       {{ sample.fuel_type.name }} &middot; from {{ sample.source }}
-      {% if sample.status != "REQUESTED" %} &middot; received {{ sample.date_received }}{% endif %}
+      {% if sample.status != "REQUESTED" %} &middot; received {{ sample.date_received|date:"j M Y" }}{% endif %}
       {% if sample.client %} &middot; requested by {{ sample.client.name }}{% endif %}
     </p>
   </div>
   <div class="page-actions">
-    <a href="{% url 'samples:label' sample.pk %}" class="btn secondary" target="_blank" rel="noopener">Print label</a>
-    {% if perms.quality.add_nonconformity %}<a href="{% url 'quality:nc_new' %}?sample={{ sample.pk }}" class="btn secondary">Log a problem</a>{% endif %}
-    {% if sample.status == "COMPLETE" %}
+    {% if next_open and sample.status != "DISPOSED" %}
+      <a href="{% url 'labtests:enter_result' next_open.pk %}" class="btn">Enter next result</a>
+    {% elif sample.status == "COMPLETE" or sample.status == "DISPOSED" %}
       {% if sample.certificate %}
-      <a href="{% url 'reports:coa_pdf' sample.pk %}" class="btn">Download Certificate (PDF)</a>
-      {% elif perms.reports.add_certificate %}
+      <a href="{% url 'reports:coa_pdf' sample.pk %}" class="btn">Download certificate</a>
+      {% elif sample.status == "COMPLETE" and perms.reports.add_certificate %}
       <form method="post" action="{% url 'reports:issue_certificate' sample.pk %}" onsubmit="return confirm('Issue a formal certificate of analysis for {{ sample.sample_id }}? This assigns a permanent certificate number and makes it available in the client portal.');">
         {% csrf_token %}
-        <button type="submit" class="btn">Issue Certificate</button>
+        <button type="submit" class="btn">Issue certificate</button>
       </form>
-      <a href="{% url 'reports:coa_pdf' sample.pk %}" class="btn secondary">Download draft (PDF)</a>
-      {% else %}
-      <a href="{% url 'reports:coa_pdf' sample.pk %}" class="btn secondary">Download draft (PDF)</a>
       {% endif %}
     {% endif %}
-    {% if sample.status != "DISPOSED" %}
-    <form method="post" action="{% url 'samples:dispose' sample.pk %}" onsubmit="return confirm('Mark this sample as disposed?');">
-      {% csrf_token %}
-      <button type="submit" class="btn secondary">Mark disposed</button>
-    </form>
-    {% endif %}
-    {% if perms.samples.delete_sample %}
-    <form method="post" action="{% url 'samples:delete' sample.pk %}" onsubmit="return confirm('Permanently delete sample {{ sample.sample_id }}? This removes its tests, results, and chain-of-custody log, and cannot be undone.');">
-      {% csrf_token %}
-      <button type="submit" class="btn danger">Delete</button>
-    </form>
-    {% endif %}
+    <a href="{% url 'samples:label' sample.pk %}" class="btn secondary" target="_blank" rel="noopener">Print label</a>
+    {% if perms.quality.add_nonconformity %}<a href="{% url 'quality:nc_new' %}?sample={{ sample.pk }}" class="btn secondary">Log a problem</a>{% endif %}
+    <details class="more-menu">
+      <summary class="btn secondary" aria-label="More actions">More</summary>
+      <div class="more-menu-list" role="menu">
+        {% if sample.status == "COMPLETE" and not sample.certificate %}
+        <a href="{% url 'reports:coa_pdf' sample.pk %}" role="menuitem">Download draft certificate</a>
+        {% endif %}
+        {% if sample.status != "DISPOSED" %}
+        <form method="post" action="{% url 'samples:dispose' sample.pk %}" onsubmit="return confirm('Mark {{ sample.sample_id }} as disposed?');">
+          {% csrf_token %}<button type="submit" role="menuitem">Mark as disposed</button>
+        </form>
+        {% endif %}
+        {% if perms.samples.delete_sample %}
+        <form method="post" action="{% url 'samples:delete' sample.pk %}" onsubmit="return confirm('Permanently delete sample {{ sample.sample_id }}?\n\nThis removes its tests, results and chain-of-custody log. It cannot be undone.');">
+          {% csrf_token %}<button type="submit" class="danger-item" role="menuitem">Delete sample&hellip;</button>
+        </form>
+        {% endif %}
+      </div>
+    </details>
   </div>
 </div>
 
-<div class="grid cols-2">
-  <div class="card">
-    <div class="section-title">Sample details</div>
-    <table class="compact">
-      <tr><td class="muted">Drawn from</td><td>{% if sample.source_type %}{{ sample.get_source_type_display }}{% else %}<span class="muted">—</span>{% endif %}</td></tr>
-      <tr><td class="muted">Tank / tanker ID</td><td>{{ sample.tank_or_tanker_id|default:"—" }}</td></tr>
-      {% if sample.source_type == "ROAD_TANKER" %}
-      <tr><td class="muted">Tanker plate number</td><td>{{ sample.tanker_plate_number|default:"—" }}</td></tr>
-      {% endif %}
-      <tr><td class="muted">Origin</td><td>{{ sample.origin|default:"—" }}</td></tr>
-      <tr><td class="muted">Destination port</td><td>{{ sample.destination_port|default:"—" }}</td></tr>
-      <tr><td class="muted">Storage location</td><td>{{ sample.storage_location|default:"—" }}</td></tr>
-      <tr><td class="muted">Keep until</td><td>{{ sample.retain_until|date:"j M Y"|default:"—" }}{% if sample.disposal_due %} <span class="badge fail">due for disposal</span>{% endif %}</td></tr>
-      <tr><td class="muted">Received by</td><td>{{ sample.received_by.get_username|default:"—" }}</td></tr>
-      <tr><td class="muted">Client portal</td><td>{% if sample.client %}{{ sample.client.name }}{% else %}<span class="muted">not linked</span>{% endif %}</td></tr>
-      <tr><td class="muted">Certificate</td><td>{% if sample.certificate %}{{ sample.certificate.certificate_number }} <span class="muted">— issued {{ sample.certificate.issued_at|date:"j M Y, H:i" }} by {{ sample.certificate.issued_by.get_username|default:"—" }}</span>{% else %}<span class="muted">not yet issued</span>{% endif %}</td></tr>
-      <tr><td class="muted">Notes</td><td>{{ sample.notes|default:"—" }}</td></tr>
-    </table>
+{% if sample.status != "REQUESTED" %}
+<ol class="steps" aria-label="Sample progress">
+  <li class="step done"><span class="step-dot" aria-hidden="true"></span><span class="step-name">Received</span><span class="step-meta">{{ sample.date_received|date:"j M Y" }}</span></li>
+  <li class="step {% if all_done %}done{% else %}current{% endif %}"><span class="step-dot" aria-hidden="true"></span><span class="step-name">Testing</span><span class="step-meta">{% if tests_total %}{{ tests_done }} of {{ tests_total }} test{{ tests_total|pluralize }} done{% else %}no tests yet{% endif %}</span></li>
+  <li class="step {% if all_done %}done{% endif %}"><span class="step-dot" aria-hidden="true"></span><span class="step-name">Results complete</span><span class="step-meta">{% if tests_failed %}{{ tests_failed }} out of spec{% elif all_done %}all within spec{% else %}&nbsp;{% endif %}</span></li>
+  <li class="step {% if sample.certificate %}done{% elif all_done %}current{% endif %}"><span class="step-dot" aria-hidden="true"></span><span class="step-name">Certificate</span><span class="step-meta">{% if sample.certificate %}{{ sample.certificate.certificate_number }}{% else %}not issued{% endif %}</span></li>
+</ol>
+{% endif %}
+
+{% if sample.status == "REQUESTED" %}
+<div class="card">
+  <div class="section-title">Confirm intake</div>
+  <p class="help">
+    {{ sample.client.name }} requested this sample through the client portal. Confirm once it has
+    physically arrived to log it as received and start assigning tests.
+  </p>
+  <form method="post" action="{% url 'samples:confirm_intake' sample.pk %}" class="inline-form">
+    {% csrf_token %}
+    <div class="field">
+      <label for="storage_location">Storage location (optional)</label>
+      <input type="text" id="storage_location" name="storage_location" placeholder="e.g. Rack 4">
+    </div>
+    <button type="submit" class="btn">Confirm intake</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <div class="section-title">Tests &amp; results</div>
+    {% if sample.status != "REQUESTED" and sample.status != "DISPOSED" and packages or sample.status != "REQUESTED" and sample.status != "DISPOSED" and available_methods %}
+    <button type="button" class="btn small secondary" data-toggle="add-tests" aria-expanded="{% if not tests %}true{% else %}false{% endif %}" aria-controls="add-tests">+ Add tests</button>
+    {% endif %}
   </div>
 
-  <div class="card">
-    {% if sample.status == "REQUESTED" %}
-    <div class="section-title">Confirm intake</div>
-    <p class="help">
-      {{ sample.client.name }} requested this sample through the client portal. Confirm once it has
-      physically arrived to log it as received and start assigning tests.
-    </p>
-    <form method="post" action="{% url 'samples:confirm_intake' sample.pk %}">
-      {% csrf_token %}
-      <div class="field">
-        <label for="storage_location">Storage location (optional)</label>
-        <input type="text" id="storage_location" name="storage_location" placeholder="e.g. Rack 4">
-      </div>
-      <button type="submit" class="btn">Confirm intake</button>
-    </form>
-    {% else %}
+  {% if sample.status != "REQUESTED" and sample.status != "DISPOSED" %}
+  <div id="add-tests" class="add-tests"{% if tests %} hidden{% endif %}>
     {% if packages %}
-    <div class="section-title">Assign a test package</div>
-    <form method="post" action="{% url 'labtests:assign_package' sample.pk %}" class="pkg-assign">
+    <form method="post" action="{% url 'labtests:assign_package' sample.pk %}" class="add-tests-col">
       {% csrf_token %}
+      <div class="add-tests-title">A test package</div>
       <label class="sr-only" for="pkg">Test package</label>
-      <select id="pkg" name="package" required>
-        <option value="">Choose a package…</option>
-        {% for p in packages %}<option value="{{ p.pk }}">{{ p.name }} ({{ p.methods.all|length }} tests)</option>{% endfor %}
-      </select>
-      <button type="submit" class="btn">Assign all</button>
+      <div class="pkg-assign">
+        <select id="pkg" name="package" required>
+          <option value="">Choose a package&hellip;</option>
+          {% for p in packages %}<option value="{{ p.pk }}">{{ p.name }} ({{ p.methods.all|length }} tests)</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn">Assign all</button>
+      </div>
+      <p class="help">Tests already on this sample are skipped.</p>
     </form>
-    <p class="help" style="margin:.35rem 0 1.1rem;">Tests already on this sample are skipped. Due in each package's standard number of days.</p>
     {% endif %}
-    <div class="section-title">Assign a test</div>
     {% if available_methods %}
-    <form method="post" action="{% url 'labtests:assign' sample.pk %}">
+    <form method="post" action="{% url 'labtests:assign' sample.pk %}" class="add-tests-col">
       {% csrf_token %}
+      <div class="add-tests-title">One test</div>
+      <div class="add-tests-fields">
       {% for field in assign_form %}
       <div class="field">
         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
@@ -101,52 +110,74 @@
         {{ field.errors }}
       </div>
       {% endfor %}
+      </div>
       <button type="submit" class="btn">Assign test</button>
     </form>
-    {% else %}
-    <p class="empty">All applicable test methods for {{ sample.fuel_type.name }} have been assigned to this sample.</p>
-    {% endif %}
+    {% elif tests %}
+    <p class="help add-tests-col">Every applicable test for {{ sample.fuel_type.name }} is already on this sample.</p>
     {% endif %}
   </div>
-</div>
+  {% endif %}
 
-<div class="card">
-  <div class="section-title">Tests &amp; results</div>
   {% if tests %}
-  <table>
-    <tr><th>Test</th><th>Standard</th><th>Assigned to</th><th>Due</th><th>Status</th><th>Result</th><th>Instrument</th><th><span class="sr-only">Actions</span></th></tr>
+  <div class="table-scroll">
+  <table class="results-table">
+    <tr><th>Test</th><th>Assigned to</th><th>Due</th><th>Status</th><th>Result</th><th>Instrument</th><th><span class="sr-only">Actions</span></th></tr>
     {% for t in tests %}
     <tr>
-      <td>{{ t.test_method.name }}</td>
-      <td class="muted">{{ t.test_method.standard_reference }}</td>
+      <td>{{ t.test_method.name }}<div class="muted small">{{ t.test_method.standard_reference }}</div></td>
       <td>{{ t.assigned_to.get_username|default:"Unassigned" }}</td>
-      <td{% if t.overdue %} style="color:#c62a21;font-weight:600;"{% endif %}>{{ t.due_date|default:"—" }}</td>
+      <td class="nowrap{% if t.overdue %} overdue-text{% endif %}">{{ t.due_date|date:"j M Y"|default:"—" }}</td>
       <td><span class="badge {{ t.status|lower }}">{{ t.get_status_display }}</span></td>
       <td>
         {% if t.result %}
-          {{ t.result.value_display }} {{ t.test_method.unit }}
+          <span class="result-value">{{ t.result.value_display }} {{ t.test_method.unit }}</span>
           {% if t.result.pass_fail == True %}<span class="badge pass">PASS</span>
           {% elif t.result.pass_fail == False %}<span class="badge fail">OUT OF SPEC</span>
           {% else %}<span class="badge unknown">no spec</span>{% endif %}
           {% if t.result.working %}<div class="muted result-working">{{ t.result.working }}</div>{% endif %}
-        {% else %}<span class="muted">—</span>{% endif %}
+        {% else %}<span class="muted">&mdash;</span>{% endif %}
       </td>
       <td>
         {% if t.result.instrument %}
           <a href="{% url 'catalog:instrument_detail' t.result.instrument_id %}">{{ t.result.instrument.name }}</a>
           {% if t.result.instrument_in_calibration == False %}<br><span class="badge fail">overdue at test time</span>{% endif %}
-        {% else %}<span class="muted">—</span>{% endif %}
+        {% else %}<span class="muted">&mdash;</span>{% endif %}
       </td>
-      <td><a href="{% url 'labtests:enter_result' t.pk %}" class="btn small secondary">{% if t.result %}Edit result{% else %}Enter result{% endif %}</a></td>
+      <td>{% if sample.status != "DISPOSED" %}<a href="{% url 'labtests:enter_result' t.pk %}" class="btn small {% if t.result %}ghost{% else %}secondary{% endif %}">{% if t.result %}Edit{% else %}Enter result{% endif %}</a>{% endif %}</td>
     </tr>
     {% endfor %}
   </table>
+  </div>
+  {% elif sample.status == "REQUESTED" %}
+  <p class="empty">Tests can be added once the sample has arrived and intake is confirmed.</p>
   {% else %}
-  <p class="empty">No tests assigned yet.</p>
+  <div class="empty-state">
+    <strong>No tests on this sample yet.</strong>
+    <span>{% if packages %}Choose a test package above to assign the usual set in one step, or add tests one at a time.{% else %}Add the tests this sample needs above.{% endif %}</span>
+  </div>
   {% endif %}
 </div>
 
-<div class="card">
+<div class="grid cols-2">
+  <div class="card">
+    <div class="section-title">Sample details</div>
+    <table class="compact kv-table">
+      {% if sample.source_type %}<tr><th scope="row">Drawn from</th><td>{{ sample.get_source_type_display }}</td></tr>{% endif %}
+      {% if sample.tank_or_tanker_id %}<tr><th scope="row">Tank / tanker ID</th><td>{{ sample.tank_or_tanker_id }}</td></tr>{% endif %}
+      {% if sample.source_type == "ROAD_TANKER" and sample.tanker_plate_number %}<tr><th scope="row">Tanker plate number</th><td>{{ sample.tanker_plate_number }}</td></tr>{% endif %}
+      {% if sample.origin %}<tr><th scope="row">Origin</th><td>{{ sample.origin }}</td></tr>{% endif %}
+      {% if sample.destination_port %}<tr><th scope="row">Destination port</th><td>{{ sample.destination_port }}</td></tr>{% endif %}
+      {% if sample.storage_location %}<tr><th scope="row">Storage location</th><td>{{ sample.storage_location }}</td></tr>{% endif %}
+      {% if sample.received_by %}<tr><th scope="row">Received by</th><td>{{ sample.received_by.get_username }}</td></tr>{% endif %}
+      <tr><th scope="row">Keep until</th><td>{{ sample.retain_until|date:"j M Y"|default:"—" }}{% if sample.disposal_due %} <span class="badge fail">due for disposal</span>{% endif %}</td></tr>
+      <tr><th scope="row">Client</th><td>{% if sample.client %}{{ sample.client.name }}{% else %}<span class="muted">not linked to the client portal</span>{% endif %}</td></tr>
+      {% if sample.certificate %}<tr><th scope="row">Certificate</th><td>{{ sample.certificate.certificate_number }} <span class="muted">&middot; issued {{ sample.certificate.issued_at|date:"j M Y, H:i" }}{% if sample.certificate.issued_by %} by {{ sample.certificate.issued_by.get_username }}{% endif %}</span></td></tr>{% endif %}
+      {% if sample.notes %}<tr><th scope="row">Notes</th><td>{{ sample.notes }}</td></tr>{% endif %}
+    </table>
+  </div>
+
+  <div class="card">
   <div class="section-title">Chain of custody</div>
   {% if custody_log %}
   <table class="compact">
@@ -163,5 +194,6 @@
   {% else %}
   <p class="empty">No custody entries yet.</p>
   {% endif %}
+</div>
 </div>
 {% endblock %}

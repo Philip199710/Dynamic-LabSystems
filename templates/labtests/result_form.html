@@ -18,23 +18,10 @@
 <div class="notice notice-amber">Last QC run for this test was a warning ({{ qc.rule }}). Results can be reported; keep an eye on the next run.</div>
 {% endif %}
 
-<div class="grid cols-2 result-top">
 {% with limit=sample_test.spec_limit m=sample_test.test_method %}
-<div class="card">
-  <div class="section-title">Method limits</div>
-  <table class="compact kv-table">
-    <tr><th scope="row">Specification</th><td>{% if limit and limit.has_bounds %}{{ limit.range_display }} {{ m.unit }}{% else %}<span class="muted">none for {{ sample_test.sample.fuel_type.name }}: reported only</span>{% endif %}</td></tr>
-    <tr><th scope="row">Reported to</th><td>{% if m.report_step %}nearest {{ m.report_step|num }} {{ m.unit }}: rounded (ASTM E29) before it is judged{% else %}<span class="muted">as entered</span>{% endif %}</td></tr>
-    <tr><th scope="row">Repeatability (r)</th><td>{% if m.repeatability_display %}{{ m.repeatability_display }} {{ m.unit }}{% if m.repeatability_slope %} <span class="muted">(X = average result)</span>{% endif %}: replicates must agree within this{% else %}<span class="muted">not set</span>{% endif %}</td></tr>
-    {% if m.calculation %}<tr><th scope="row">Calculation</th><td>{{ m.get_calculation_display }}</td></tr>{% endif %}
-    <tr><th scope="row">Uncertainty (&plusmn;U)</th><td>{% if m.uncertainty %}{{ m.uncertainty|num }} {{ m.unit }}{% else %}<span class="muted">not set</span>{% endif %}</td></tr>
-    <tr><th scope="row">Your sign-off</th><td>{% if authorised %}<span class="pass-text">Authorised</span>{% else %}<span class="muted">Not authorised for this test</span>{% endif %}</td></tr>
-  </table>
-</div>
-{% endwith %}
-
-<div class="card">
-  <form method="post">
+<div class="entry-layout">
+<div class="card entry-main">
+  <form method="post" data-enter-next id="result-form" data-preview="{% url 'labtests:preview_result' sample_test.pk %}">
     {% csrf_token %}
     {% for field in form %}
     {% if field.name == "confirm_value" %}
@@ -49,16 +36,93 @@
       </div>
       {% endif %}
     {% else %}
-    <div class="field">
-      <label for="{{ field.id_for_label }}">{{ field.label }} {% if field.name == "value" %}({{ sample_test.test_method.unit }}){% endif %}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
-      {{ field }}
+    <div class="field{% if field.name == 'value' %} field-primary{% endif %}">
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
+      {% if field.name == "value" %}
+      <div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">{{ m.unit }}</span></div>
+      {% elif field.name == "pressure_kpa" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">kPa</span></div>
+      {% elif field.name == "test_temperature_c" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">&deg;C</span></div>
+      {% elif field.name == "water_ug" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">&micro;g</span></div>
+      {% elif field.name == "sample_g" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">g</span></div>
+      {% elif field.name == "meniscus_correction" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">kg/m&sup3;</span></div>
+      {% else %}{{ field }}{% endif %}
       {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
       {{ field.errors }}
     </div>
     {% endif %}
     {% endfor %}
-    <button type="submit" class="btn"{% if blocked %} disabled{% endif %}>Save result</button>
+
+    <div class="preview" id="result-preview" aria-live="polite" hidden>
+      <div class="preview-label">Will be reported as</div>
+      <div class="preview-body"><span class="preview-value" data-p="value"></span><span class="badge" data-p="verdict"></span></div>
+      <div class="preview-note" data-p="note"></div>
+      <div class="preview-inst" data-p="inst" hidden></div>
+    </div>
+
+    <div class="entry-actions">
+      <button type="submit" class="btn"{% if blocked %} disabled{% endif %}>Save result</button>
+      {% if has_next %}<button type="submit" class="btn secondary" name="then" value="next"{% if blocked %} disabled{% endif %}>Save &amp; next test</button>{% endif %}
+      <span class="muted small entry-hint">Enter moves to the next box.</span>
+    </div>
   </form>
 </div>
+
+<aside class="card entry-side">
+  <div class="section-title">This test</div>
+  <dl class="side-list">
+    <dt>Specification</dt><dd>{% if limit and limit.has_bounds %}<strong>{{ limit.range_display }} {{ m.unit }}</strong>{% else %}<span class="muted">none for {{ sample_test.sample.fuel_type.name }}: reported only</span>{% endif %}</dd>
+    <dt>Reported to</dt><dd>{% if m.report_step %}nearest {{ m.report_step|num }} {{ m.unit }}, rounded before it is judged (ASTM E29){% else %}<span class="muted">as entered</span>{% endif %}</dd>
+    <dt>Repeatability (r)</dt><dd>{% if m.repeatability_display %}{{ m.repeatability_display }} {{ m.unit }}{% if m.repeatability_slope %} <span class="muted">(X = average)</span>{% endif %}{% else %}<span class="muted">not set</span>{% endif %}</dd>
+    {% if m.calculation %}<dt>Calculation</dt><dd>{{ m.get_calculation_display }}</dd>{% endif %}
+    <dt>Uncertainty (&plusmn;U)</dt><dd>{% if m.uncertainty %}{{ m.uncertainty|num }} {{ m.unit }}{% else %}<span class="muted">not set</span>{% endif %}</dd>
+    <dt>Your sign-off</dt><dd>{% if authorised %}<span class="pass-text">Authorised</span>{% else %}<span class="muted">Not authorised for this test</span>{% endif %}</dd>
+  </dl>
+</aside>
 </div>
+{% endwith %}
+<script>
+(function () {
+  var form = document.getElementById("result-form"), box = document.getElementById("result-preview");
+  if (!form || !box) return;
+  var q = function (k) { return box.querySelector('[data-p="' + k + '"]'); };
+  var timer = null, seq = 0;
+  function run() {
+    var data = new FormData(form), mine = ++seq;
+    data.delete("then");
+    fetch(form.getAttribute("data-preview"), { method: "POST", body: data, credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || mine !== seq) return;
+        if (!d.ok) {
+          if (d.message) {
+            box.hidden = false; box.className = "preview preview-warn";
+            box.querySelector(".preview-label").textContent = "Check this value";
+            q("value").textContent = ""; q("verdict").style.display = "none"; q("note").textContent = d.message;
+          } else { box.hidden = true; }
+          var w0 = q("inst"); w0.hidden = !d.instrument_warning; w0.textContent = d.instrument_warning ? "Instrument check: " + d.instrument_warning : "";
+          return;
+        }
+        box.hidden = false;
+        box.className = "preview preview-" + d.verdict;
+        q("value").textContent = d.reported + " " + d.unit;
+        box.querySelector(".preview-label").textContent = "Will be reported as";
+        var v = q("verdict"); v.style.display = "";
+        v.className = "badge " + ({pass: "pass", fail: "fail", none: "unknown"})[d.verdict];
+        v.textContent = ({pass: "Within spec", fail: "Out of spec", none: "No spec"})[d.verdict];
+        var notes = [];
+        if (d.spec) notes.push("Specification " + d.spec + " " + d.unit);
+        if (d.readings > 1) notes.push("average of " + d.readings + " readings");
+        if (d.corrected) notes.push("after ASTM correction");
+        if (d.raw_display !== d.reported) notes.push("calculated " + d.raw_display);
+        if (d.repeatability_exceeded) notes.push("replicates disagree more than r");
+        q("note").textContent = notes.join(" \u00b7 ");
+        var w = q("inst"); w.hidden = !d.instrument_warning; w.textContent = d.instrument_warning ? "Instrument check: " + d.instrument_warning : "";
+      })
+      .catch(function () {});
+  }
+  form.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(run, 300); });
+  form.addEventListener("change", function () { clearTimeout(timer); timer = setTimeout(run, 150); });
+  if (form.querySelector("[name=value]").value || form.querySelector("[name=replicate_values]").value) run();
+})();
+</script>
 {% endblock %}

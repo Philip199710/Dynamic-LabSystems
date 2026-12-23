@@ -254,3 +254,105 @@ class RepeatabilityFormulaTests(SimpleTestCase):
 
     def test_no_repeatability_set(self):
         self.assertIsNone(self.m().repeatability_at(10))
+
+
+@override_settings(GEOIP_LOOKUP=False)
+class EntryScreenTests(EntryHelpers, Base):
+    def test_live_preview_shows_rounded_value_and_verdict(self):
+        m = self.method(report_step=0.5)
+        SpecLimit.objects.create(test_method=m, fuel_type=self.fuel, max_value=70)
+        st = SampleTest.objects.create(sample=self.sample, test_method=m)
+        self.as_user(self.analyst)
+        d = self.client.post(reverse("labtests:preview_result", args=[st.pk]), {"value": "70.3"}).json()
+        self.assertTrue(d["ok"])
+        self.assertEqual(d["reported"], "70.5")
+        self.assertEqual(d["verdict"], "fail")
+        self.assertFalse(TestResult.objects.filter(sample_test=st).exists())  # preview never saves
+
+    def test_preview_explains_problems(self):
+        m = self.method(report_step=0.1, plausible_min=600, plausible_max=1100, unit="kg/m\u00b3")
+        st = SampleTest.objects.create(sample=self.sample, test_method=m)
+        self.as_user(self.analyst)
+        d = self.client.post(reverse("labtests:preview_result", args=[st.pk]), {"value": "8351"}).json()
+        self.assertFalse(d["ok"])
+        self.assertIn("outside the usual range", d["message"])
+        empty = self.client.post(reverse("labtests:preview_result", args=[st.pk]), {}).json()
+        self.assertEqual(empty["message"], "")
+
+    def test_preview_warns_about_uncalibrated_instrument(self):
+        from catalog.models import Instrument
+
+        inst = Instrument.objects.create(name="Tester 1", lab=self.lab)
+        m = self.method(report_step=0.5, plausible_min=0, plausible_max=400)
+        st = SampleTest.objects.create(sample=self.sample, test_method=m)
+        self.as_user(self.analyst)
+        d = self.client.post(reverse("labtests:preview_result", args=[st.pk]), {"value": "70", "instrument": inst.pk}).json()
+        self.assertIn("no calibration on record", d["instrument_warning"])
+        bad = self.client.post(reverse("labtests:preview_result", args=[st.pk]), {"value": "-999", "instrument": inst.pk}).json()
+        self.assertIn("no calibration on record", bad["instrument_warning"])
+        self.assertIn("outside the usual range", bad["message"])
+
+    def test_save_and_next_opens_the_next_test_on_the_sample(self):
+        a, b = self.method(), self.method()
+        st_a = SampleTest.objects.create(sample=self.sample, test_method=a)
+        st_b = SampleTest.objects.create(sample=self.sample, test_method=b)
+        self.as_user(self.analyst)
+        page = self.client.get(reverse("labtests:enter_result", args=[st_a.pk]))
+        self.assertContains(page, "Save &amp; next test")
+        resp = self.client.post(reverse("labtests:enter_result", args=[st_a.pk]), {"value": 70, "then": "next"})
+        self.assertRedirects(resp, reverse("labtests:enter_result", args=[st_b.pk]), fetch_redirect_response=False)
+        last = self.client.post(reverse("labtests:enter_result", args=[st_b.pk]), {"value": 71, "then": "next"})
+        self.assertRedirects(last, reverse("labtests:my_worklist"), fetch_redirect_response=False)
+
+
+@override_settings(GEOIP_LOOKUP=False)
+class ScreenLayoutTests(EntryHelpers, Base):
+    def test_sample_page_shows_progress_and_hides_delete_in_menu(self):
+        m = self.method(report_step=0.5)
+        SpecLimit.objects.create(test_method=m, fuel_type=self.fuel, max_value=70)
+        self.enter(m, {"value": 75})
+        self.method()  # second test, not entered
+        SampleTest.objects.create(sample=self.sample, test_method=TestMethod.objects.last())
+        self.as_user(self.mgr)
+        html = self.client.get(reverse("samples:detail", args=[self.sample.pk])).content.decode()
+        self.assertIn("1 of 2 tests done", html)
+        self.assertIn("1 out of spec", html)
+        self.assertIn('class="more-menu"', html)
+        self.assertIn("Enter next result", html)
+
+    def test_empty_sample_shows_a_helpful_empty_state(self):
+        self.as_user(self.mgr)
+        html = self.client.get(reverse("samples:detail", args=[self.sample.pk])).content.decode()
+        self.assertIn("No tests on this sample yet", html)
+        self.assertNotIn("Drawn from", html)  # empty detail rows are hidden
+
+    def test_sample_list_shows_test_progress(self):
+        m = self.method(report_step=0.5)
+        self.enter(m, {"value": 70})
+        self.as_user(self.mgr)
+        html = self.client.get(reverse("samples:list")).content.decode()
+        self.assertIn("1/1", html)
+        self.assertIn("all in spec", html)
+
+    def test_instrument_list_sorts_problems_first(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from catalog.models import CalibrationRecord, Instrument
+
+        ok = Instrument.objects.create(name="A good one", lab=self.lab)
+        CalibrationRecord.objects.create(instrument=ok, performed_at=timezone.localdate() - timedelta(days=10),
+                                         next_due_date=timezone.localdate() + timedelta(days=300))
+        late = Instrument.objects.create(name="Z late one", lab=self.lab)
+        CalibrationRecord.objects.create(instrument=late, performed_at=timezone.localdate() - timedelta(days=400),
+                                         next_due_date=timezone.localdate() - timedelta(days=5))
+        Instrument.objects.create(name="M never", lab=self.lab)
+        ok.refresh_from_db(); late.refresh_from_db()
+        self.assertEqual(ok.calibration_state, "ok")
+        self.assertEqual(late.calibration_state, "overdue")
+        self.as_user(self.mgr)
+        html = self.client.get(reverse("catalog:instrument_list")).content.decode()
+        self.assertLess(html.index("Z late one"), html.index("M never"))
+        self.assertLess(html.index("M never"), html.index("A good one"))
+        self.assertIn("No calibration on record", html)

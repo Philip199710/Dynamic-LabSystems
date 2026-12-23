@@ -81,7 +81,7 @@
       <tbody>
       {% for e in events %}
       <tr{% if e.new_network or e.outcome != "OK" %} class="flag-row"{% endif %}>
-        <td class="muted" style="white-space:nowrap;">{{ e.created_at|date:"d M H:i" }}</td>
+        <td class="muted" style="white-space:nowrap;">{{ e.created_at|date:"j M, H:i" }}</td>
         <td>{{ e.username }}</td>
         <td>{{ e.get_outcome_display }}{% if e.new_network %} <span class="badge" style="background:#fdf1d9;color:#b8860b;">new network</span>{% endif %}
           {% if "licensed location" in e.detail %}<br><span class="loc-refused">Outside licensed location</span>{% endif %}</td>
