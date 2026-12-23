@@ -651,3 +651,73 @@ a.lx-readout:hover .lx-go, a.lx-readout:focus-visible .lx-go { opacity: 1; trans
 .lx a.lx-readout.nv-kpi:hover { background: rgba(255,255,255,.12); border-color: rgba(159,195,255,.55); box-shadow: none; }
 .lx .nv-hero { margin: 0; }
 @media (max-width: 760px) { .lx a.lx-readout.nv-kpi { min-height: 112px; padding: .9rem; } }
+
+/* ======================================================================
+   Split hero (design B): navy briefing panel + four white readout cards,
+   each with a small trend chart drawn from the lab's own data.
+   ====================================================================== */
+.sp-hero {
+  display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); margin: 0;
+  border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: #fff;
+  box-shadow: 0 24px 48px -30px rgba(7,22,52,.45);
+}
+.sp-brief {
+  position: relative; overflow: hidden; isolation: isolate; color: #fff; padding: 1.7rem 1.6rem;
+  background: linear-gradient(160deg, #071634, #0b2150);
+  display: flex; flex-direction: column;
+}
+.sp-brief::after {
+  content: ""; position: absolute; right: -70px; bottom: -70px; width: 250px; height: 250px; border-radius: 50%; z-index: -1;
+  border: 1px solid rgba(159,195,255,.18); box-shadow: 0 0 0 28px rgba(159,195,255,.04), 0 0 0 56px rgba(159,195,255,.03);
+}
+.sp-brief h1 { color: #fff !important; font-size: 1.8rem; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; margin: .5rem 0 .3rem; }
+.sp-date { margin: 0 0 1rem; color: #b9c7e4; font-size: .9rem; }
+.sp-todo { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.sp-todo a {
+  display: flex; align-items: center; gap: .7rem; padding: .6rem .8rem; border-radius: 10px; text-decoration: none;
+  background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.13); color: #fff !important; font-size: .9rem;
+  transition: background-color .15s, border-color .15s;
+}
+.sp-todo a:hover { background: rgba(255,255,255,.13); border-color: rgba(159,195,255,.5); }
+.sp-todo b { font-family: var(--mono); font-size: 1.05rem; font-weight: 600; min-width: 1.9rem; color: #9fc3ff; }
+.sp-todo .tone-red b { color: #ff9a9d; } .sp-todo .tone-amber b { color: #ffd27a; } .sp-todo .tone-green b { color: #7ff0bf; }
+.sp-todo i { margin-left: auto; font-style: normal; color: #9fc3ff; }
+.sp-clear { margin: 0; color: #7ff0bf; font-weight: 600; }
+.sp-brief .nv-actions { margin-top: auto; padding-top: 1.2rem; }
+.sp-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; padding: 1.1rem; background: #fff; }
+.lx a.lx-readout.sp-card {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) clamp(96px, 36%, 132px); grid-template-rows: 1fr auto; column-gap: .9rem; align-items: end;
+  padding: 1.05rem 1.15rem .8rem; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); overflow: hidden;
+  box-shadow: none;
+}
+.lx a.lx-readout.sp-card::before { content: ""; display: block !important; position: absolute; left: 0; right: 0; top: 0; height: 3px; inset: 0 0 auto 0; background: linear-gradient(90deg, #0b2150, #3d7bff); }
+.lx a.lx-readout.sp-card:hover { border-color: #b9c6dc; box-shadow: 0 12px 28px -20px rgba(7,22,52,.45); transform: translateY(-2px); }
+.sp-txt { display: flex; flex-direction: column; gap: .3rem; min-width: 0; align-self: start; }
+.sp-l { font-size: .86rem; font-weight: 600; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-n { font-family: inherit; font-variant-numeric: tabular-nums; font-size: 2.4rem; font-weight: 650; letter-spacing: -.035em; line-height: 1.05; color: #071634; margin-top: .25rem; }
+.sp-n small { font-size: .9rem; color: var(--sub); margin-left: .15rem; letter-spacing: 0; }
+.sp-s { font-size: .82rem; color: var(--sub); line-height: 1.35; }
+.sp-s em { font-style: normal; font-weight: 600; } .sp-s .up { color: #17955a; } .sp-s .down { color: #c0271e; }
+.sp-chart { width: 100%; height: 62px; overflow: visible; align-self: center; }
+.sp-cap { grid-column: 1 / -1; font-size: .72rem; color: var(--sub); text-align: right; margin-top: .45rem; padding-top: .45rem; border-top: 1px dashed var(--line); }
+.sp-area { fill: rgba(61,123,255,.12); }
+.sp-line { fill: none; stroke: #2457d6; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sp-dot { fill: #fff; stroke: #2457d6; stroke-width: 2; }
+.sp-bar { fill: #0b2150; transition: fill .15s; } .sp-bar.is-red { fill: #e5484d; } .sp-bar.is-now { fill: #3d7bff; }
+.sp-hit { fill: transparent; cursor: default; }
+.sp-hit:hover { fill: rgba(61,123,255,.08); }
+.sp-chart.is-empty { opacity: .35; }
+
+@media (max-width: 1180px) {
+  .sp-hero { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .sp-hero { border-radius: 14px; }
+  .sp-brief { padding: 1.25rem; }
+  .sp-brief h1 { font-size: 1.5rem; }
+  .sp-cards { grid-template-columns: 1fr; padding: .8rem; gap: .7rem; }
+  .lx a.lx-readout.sp-card { grid-template-columns: minmax(0, 1fr) 112px; }
+  .sp-chart { height: 56px; }
+  .sp-n { font-size: 1.9rem; }
+}
+@media (prefers-reduced-motion: reduce) { .lx a.lx-readout.sp-card:hover { transform: none; } }

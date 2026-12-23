@@ -46,6 +46,40 @@
   });
   window.addEventListener("scroll", hideTip, { passive: true });
 
+  /* ---------- Hero card trend charts (split hero) ---------- */
+  (function () {
+    var h = data.hero; if (!h) return;
+    var NS = "http://www.w3.org/2000/svg";
+    function el(tag, a, p) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
+    function tipOn(node, text) { bindTip(node, function () { return esc(text); }); }
+    function line(svg, vals, labels, fmt, color) {
+      var pts = vals.filter(function (v) { return v !== null && v !== undefined; });
+      if (pts.length < 2) { svg.classList.add("is-empty"); return; }
+      var lo = Math.min.apply(null, pts), hi = Math.max.apply(null, pts), span = (hi - lo) || 1, n = vals.length;
+      var X = function (i) { return n > 1 ? i * 116 / (n - 1) + 2 : 60; }, Y = function (v) { return 50 - (v - lo) * 42 / span; };
+      var xy = []; vals.forEach(function (v, i) { if (v !== null && v !== undefined) xy.push([X(i), Y(v), v, labels[i]]); });
+      el("polygon", { points: xy[0][0] + ",54 " + xy.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ") + " " + xy[xy.length - 1][0] + ",54", class: "sp-area" }, svg);
+      el("polyline", { points: xy.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" "), class: "sp-line" }, svg);
+      var last = xy[xy.length - 1]; el("circle", { cx: last[0], cy: last[1], r: 3, class: "sp-dot" }, svg);
+      xy.forEach(function (p) { var hit = el("rect", { x: p[0] - 116 / (2 * Math.max(1, n - 1)), y: 0, width: 116 / Math.max(1, n - 1), height: 56, class: "sp-hit" }, svg); tipOn(hit, p[3] + ": " + fmt(p[2])); });
+    }
+    function bars(svg, items, fmt, red) {
+      var max = Math.max.apply(null, items.map(function (b) { return b.n; })) || 1, n = items.length, w = 120 / n;
+      if (!items.some(function (b) { return b.n; })) { svg.classList.add("is-empty"); }
+      items.forEach(function (b, i) {
+        var hgt = b.n ? Math.max(3, b.n * 48 / max) : 1.5;
+        var r = el("rect", { x: i * w + 1.5, y: 54 - hgt, width: w - 3, height: hgt, rx: 1.5, class: "sp-bar" + (red && red(b) ? " is-red" : "") + (b.now ? " is-now" : "") }, svg);
+        var hit = el("rect", { x: i * w, y: 0, width: w, height: 56, class: "sp-hit" }, svg); tipOn(hit, fmt(b));
+      });
+    }
+    var q = function (k) { return root.querySelector('[data-chart="' + k + '"]'); };
+    var days = data.intake.slice(-30);
+    if (q("intake")) line(q("intake"), h.intake, days.map(function (d) { var p = d.d.split("-"); return +p[2] + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+p[1] - 1]; }), function (v) { return v + " sample" + (v === 1 ? "" : "s"); });
+    if (q("due")) bars(q("due"), h.due, function (b) { return "Week of " + b.label + ": " + b.n + " test" + (b.n === 1 ? "" : "s") + (b.late && b.n ? " (overdue)" : b.now ? " (this week)" : ""); }, function (b) { return b.late; });
+    if (q("pass")) line(q("pass"), h.pass.map(function (w) { return w.p; }), h.pass.map(function (w) { return "Week of " + w.label; }), function (v) { return v + "% passed"; });
+    if (q("tat")) bars(q("tat"), h.tat, function (b) { return b.n + " sample" + (b.n === 1 ? "" : "s") + " took " + b.label + " days"; });
+  })();
+
   /* ---------- Count-up readouts ---------- */
   function fmt(v, dec) { return dec ? v.toFixed(dec) : String(Math.round(v)); }
   function animateTo(el, to) {
