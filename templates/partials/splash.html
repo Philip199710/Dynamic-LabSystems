@@ -1,16 +1,18 @@
 {% load static %}<div class="dl-topbar" id="dl-topbar" aria-hidden="true"></div>
 <div class="dl-splash" id="dl-splash" role="status" aria-label="Loading {{ SITE_NAME }}">
   <div class="dl-splash-inner">
-    <div class="dl-mark">
-      <svg viewBox="0 0 345 324" aria-hidden="true">
-        <path class="dl-stroke dl-stroke-outer" d="M16 308 V16 H183 A146 146 0 0 1 183 308 Z"/>
-        <path class="dl-stroke dl-stroke-inner" d="M72 268 V72 H183 A90 90 0 0 1 183 252 H88"/>
-        <rect class="dl-square" x="0" y="268" width="56" height="56"/>
-      </svg>
-      <img src="{% static 'img/logo.png' %}" alt="">
-    </div>
-    <div class="dl-word">DYNAMIC <span>LAB</span>SYSTEMS</div>
-    <div class="dl-tag">Fuel &amp; Petroleum LIMS</div>
+    <svg class="dl-flask" viewBox="0 0 32 32" aria-hidden="true">
+      <defs>
+        <clipPath id="dl-flask-level"><rect class="dl-level" x="0" y="0" width="32" height="32"/></clipPath>
+      </defs>
+      <path class="dl-liquid" clip-path="url(#dl-flask-level)" d="M9.9 19.6H22.1L25 24.8A1.2 1.2 0 0 1 24 26.6H8A1.2 1.2 0 0 1 7 24.8Z"/>
+      <circle class="dl-bubble dl-bubble-1" cx="14.6" cy="23.6" r="0.9"/>
+      <circle class="dl-bubble dl-bubble-2" cx="18.4" cy="24.9" r="0.7"/>
+      <circle class="dl-bubble dl-bubble-3" cx="11.6" cy="24.8" r="0.55"/>
+      <path class="dl-glass" pathLength="100" d="M10.6 4H21.4M13 4V12.6L5.6 25.2A2 2 0 0 0 7.3 28H24.7A2 2 0 0 0 26.4 25.2L19 12.6V4"/>
+    </svg>
+    <div class="dl-word">Dynamic LabSystems</div>
+    <div class="dl-tag">Laboratory data module</div>
     <div class="dl-bar"><i></i></div>
   </div>
 </div>
