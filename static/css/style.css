@@ -646,6 +646,8 @@ a.nv-kpi:hover { background: rgba(255,255,255,.12); border-color: rgba(159,195,2
 .notice-amber { background: #fff6e0; color: #6b4300; border: 1px solid #f1d58a; }
 .pass-text { color: #0f7a48; font-weight: 600; }
 .override-box { padding: .6rem .75rem; border-radius: 8px; background: #fff6e0; border: 1px solid #f1d58a; }
+.result-working { font-size: .78rem; line-height: 1.35; margin-top: .25rem; max-width: 34rem; }
+.req { color: #c62a21; }
 .kv-table th { text-align: left; font-weight: 500; color: var(--muted); width: 38%; padding-right: .75rem; }
 
 /* QC */

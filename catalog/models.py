@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 
+from .astm import CALC_CHOICES
+
 
 class FuelType(models.Model):
     """A fuel grade/product the lab tests, e.g. Gasoline (RON 95), Diesel, Jet A-1."""
@@ -30,6 +32,30 @@ class TestMethod(models.Model):
         help_text="Largest allowed difference between duplicate readings by the same analyst, in the test's unit "
                   "(from the standard's precision section). Leave blank if the method has none.",
     )
+    repeatability_slope = models.FloatField(
+        "Repeatability: part per unit of result (b)", null=True, blank=True,
+        help_text="For methods whose r depends on the result level: r = a + b × X^c, where a is the limit above "
+                  "and X the average result. E.g. 0.029 when the standard gives r = 0.029X.",
+    )
+    repeatability_power = models.FloatField(
+        "Repeatability: power of the result (c)", null=True, blank=True,
+        help_text="Leave blank for 1 (r proportional to X). Use the exponent from the standard, e.g. 0.6.",
+    )
+    report_step = models.FloatField(
+        "Reporting step", null=True, blank=True,
+        help_text="Results are rounded to this step (ASTM E29, halves up) before they are judged against the "
+                  "specification, e.g. 0.5 for °C in ASTM D86/D93, 0.1 for kg/m³. Blank = as entered.",
+    )
+    plausible_min = models.FloatField(
+        "Typo check: lowest plausible result", null=True, blank=True,
+        help_text="A result outside the plausible range must be confirmed by the technician before saving.",
+    )
+    plausible_max = models.FloatField("Typo check: highest plausible result", null=True, blank=True)
+    calculation = models.CharField(
+        "Calculation on entry", max_length=20, blank=True, default="",
+        choices=CALC_CHOICES,
+        help_text="Correction the system applies to the technician's readings for this standard.",
+    )
     uncertainty = models.FloatField(
         "Measurement uncertainty (±)", null=True, blank=True,
         help_text="Expanded uncertainty U, in the test's unit. Printed on certificates as result ± U.",
@@ -44,6 +70,23 @@ class TestMethod(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.standard_reference})"
+
+    def round_result(self, value):
+        from .astm import round_to_step
+        return round_to_step(value, self.report_step)
+
+    def format_value(self, value):
+        from .astm import format_value
+        return format_value(value, self.report_step)
+
+    def repeatability_at(self, level):
+        from .astm import repeatability_at
+        return repeatability_at(self, level)
+
+    @property
+    def repeatability_display(self):
+        from .astm import describe_repeatability
+        return describe_repeatability(self)
 
 
 class SpecLimit(models.Model):
@@ -73,9 +116,10 @@ class SpecLimit(models.Model):
             return None
         if self.min_value is None and self.max_value is None:
             return None
-        if self.min_value is not None and value < self.min_value:
+        eps = 1e-9 * max(1.0, abs(value))
+        if self.min_value is not None and value < self.min_value - eps:
             return False
-        if self.max_value is not None and value > self.max_value:
+        if self.max_value is not None and value > self.max_value + eps:
             return False
         return True
 

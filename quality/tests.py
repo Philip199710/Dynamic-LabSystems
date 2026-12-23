@@ -59,9 +59,11 @@ class CertificateLayoutTests(Base):
         self.as_user(self.mgr)
         html = self.client.get(reverse("reports:coa_preview", args=[self.sample.pk])).content.decode()
         for text in ("CERTIFICATE OF ANALYSIS", self.lab.name, "Plot 14", "Tel +211 900", "835.2", "&plusmn; 0.5",
-                     "Within specification", "Conforms to specification", "Approved and issued by", "Lena Ramirez",
-                     "Lab Manager", "Page <pdf:pagenumber> of <pdf:pagecount>", "Laboratory stamp"):
+                     "Within specification", "Conforms to specification",
+                     "Page <pdf:pagenumber> of <pdf:pagecount>"):
             self.assertIn(text, html)
+        for text in ("Authorisation", "Laboratory stamp", "Signature"):
+            self.assertNotIn(text, html)
         pdf = self.client.get(reverse("reports:coa_pdf", args=[self.sample.pk]))
         self.assertEqual(pdf["Content-Type"], "application/pdf")
         self.assertTrue(pdf.content.startswith(b"%PDF"))
@@ -107,16 +109,16 @@ class RepeatabilityAndSignOffTests(Base):
 
     def test_replicates_too_far_apart_need_a_retest(self):
         self.as_user(self.analyst)
-        resp = self.client.post(self.url, {"value": 835.1, "replicate_values": "835.0, 835.9"})
+        resp = self.client.post(self.url, {"replicate_values": "835.0, 835.9"})
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "more than this method allows")
         self.assertFalse(TestResult.objects.filter(sample_test=self.st).exists())
 
     def test_record_anyway_needs_a_reason_and_is_flagged(self):
         self.as_user(self.analyst)
-        resp = self.client.post(self.url, {"value": 835.1, "replicate_values": "835.0, 835.9", "record_anyway": "on"})
+        resp = self.client.post(self.url, {"replicate_values": "835.0, 835.9", "record_anyway": "on"})
         self.assertContains(resp, "Say why")
-        self.client.post(self.url, {"value": 835.1, "replicate_values": "835.0, 835.9", "record_anyway": "on",
+        self.client.post(self.url, {"replicate_values": "835.0, 835.9", "record_anyway": "on",
                                     "override_reason": "Sample used up"})
         r = TestResult.objects.get(sample_test=self.st)
         self.assertTrue(r.repeatability_exceeded)
@@ -124,7 +126,7 @@ class RepeatabilityAndSignOffTests(Base):
 
     def test_replicates_within_limit_are_fine(self):
         self.as_user(self.analyst)
-        self.client.post(self.url, {"value": 835.1, "replicate_values": "835.0; 835.3"})
+        self.client.post(self.url, {"replicate_values": "835.0; 835.3"})
         self.assertFalse(TestResult.objects.get(sample_test=self.st).repeatability_exceeded)
 
     def test_unauthorised_analyst_is_blocked_only_when_the_lab_enforces_it(self):

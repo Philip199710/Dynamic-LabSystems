@@ -90,6 +90,14 @@ class TestResult(models.Model):
     repeatability_exceeded = models.BooleanField(
         default=False, help_text="Replicates differed by more than the method's repeatability limit and were recorded anyway"
     )
+    raw_value = models.FloatField(
+        null=True, blank=True,
+        help_text="Result before rounding to the reporting step (after any ASTM correction and averaging)",
+    )
+    raw_inputs = models.JSONField(
+        default=dict, blank=True,
+        help_text="Readings and inputs the technician entered, kept so the reported value can be traced",
+    )
     instrument = models.ForeignKey(
         Instrument,
         on_delete=models.SET_NULL,
@@ -111,6 +119,40 @@ class TestResult(models.Model):
     @property
     def unit(self):
         return self.sample_test.test_method.unit
+
+    @property
+    def value_display(self):
+        return self.sample_test.test_method.format_value(self.value)
+
+    @property
+    def working(self):
+        """Plain-language trail from readings to reported value, for the sample page."""
+        from catalog.astm import format_value, step_decimals
+
+        d = self.raw_inputs or {}
+        if not d:
+            return ""
+        unit = self.unit
+        parts = []
+        if d.get("water_ug") is not None:
+            parts.append(f"{d['water_ug']:g} µg water in {d['sample_g']:g} g sample")
+        readings = d.get("readings") or []
+        if readings and d.get("water_ug") is None:
+            word = "Readings" if len(readings) > 1 else "Reading"
+            parts.append(f"{word} {', '.join(f'{r:g}' for r in readings)} {unit}")
+        if d.get("pressure_kpa") is not None:
+            parts.append(f"barometric {d['pressure_kpa']:g} kPa ({d.get('standard', '')} correction "
+                         f"{d.get('correction', 0):+.2f} {unit})")
+        if d.get("test_temperature_c") is not None:
+            parts.append(f"tested at {d['test_temperature_c']:g} °C")
+        if self.raw_value is not None:
+            avg = "average " if len(readings) > 1 else ""
+            dec = step_decimals(self.sample_test.test_method.report_step)
+            raw_txt = f"{self.raw_value:.{dec + 2}f}" if dec is not None else format_value(self.raw_value, None)
+            parts.append(f"{avg}{raw_txt} → reported {self.value_display} {unit}")
+        if d.get("plausibility_confirmed"):
+            parts.append("outside the typo-check range, confirmed by the technician")
+        return "; ".join(parts)
 
     @property
     def pass_fail(self):

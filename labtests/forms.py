@@ -1,5 +1,7 @@
 from django import forms
 
+from catalog.astm import (CALC_D86, CALC_D93, CALC_KF, CALC_TEMP, d86_correction, d93_correction, format_value,
+                          kf_mg_per_kg)
 from catalog.models import Instrument
 
 from .models import SampleTest, TestResult
@@ -108,12 +110,63 @@ class ResultEntryForm(forms.ModelForm):
         field.empty_label = "— not recorded —"
         field.label_from_instance = lambda i: f"{i.name} ({i.instrument_type})" if i.instrument_type else i.name
         self._method = sample_test.test_method if sample_test else None
+        if self._method is not None:
+            self._setup_calculation_fields()
 
     record_anyway = forms.BooleanField(
         required=False, label="Record anyway (replicates disagree)",
         help_text="Only if a retest isn't possible. The result is flagged on the sample and the certificate.",
     )
     override_reason = forms.CharField(required=False, max_length=200, label="Reason for recording anyway")
+    pressure_kpa = forms.FloatField(
+        required=False, label="Barometric pressure during the test (kPa)",
+        help_text="The system corrects the reading(s) to 101.3 kPa as the standard requires. "
+                  "Leave blank if your analyser already reports corrected values.",
+    )
+    water_ug = forms.FloatField(required=False, min_value=0, label="Water found (µg)",
+                                help_text="From the titrator display.")
+    sample_g = forms.FloatField(required=False, label="Sample mass (g)",
+                                help_text="Mass injected, by weighing the syringe before and after.")
+    test_temperature_c = forms.FloatField(required=False, label="Test temperature (°C)")
+    confirm_value = forms.BooleanField(
+        required=False, label="The value is correct (not a typing error)",
+        help_text="Needed only when a result is outside the usual range for this test.",
+    )
+
+    CALC_FIELDS = {
+        "pressure_kpa": {CALC_D86, CALC_D93},
+        "water_ug": {CALC_KF},
+        "sample_g": {CALC_KF},
+        "test_temperature_c": {CALC_TEMP},
+    }
+
+    def _setup_calculation_fields(self):
+        calc = getattr(self._method, "calculation", "") or ""
+        for name, calcs in self.CALC_FIELDS.items():
+            if calc not in calcs:
+                del self.fields[name]
+        if calc == CALC_TEMP:
+            self.fields["test_temperature_c"].required = True
+            self.fields["test_temperature_c"].help_text = "Temperature of the sample when the reading was taken."
+        if calc == CALC_KF:
+            self.fields["value"].help_text = ("Leave blank to calculate mg/kg from the water found and sample mass, "
+                                              "or type the titrator's mg/kg result.")
+        elif calc in (CALC_D86, CALC_D93):
+            self.fields["value"].label = "Observed reading"
+        self.fields["value"].required = False
+        self.fields["replicate_values"].help_text = (
+            "Optional: two or more readings separated by commas. The result is then their average; "
+            "leave the box above blank.")
+        self.order_fields(["value", "pressure_kpa", "water_ug", "sample_g", "test_temperature_c", "replicate_values",
+                           "confirm_value", "record_anyway", "override_reason", "instrument", "notes"])
+        raw = (self.instance.raw_inputs or {}) if self.instance.pk else {}
+        if raw and not self.is_bound:
+            readings = raw.get("readings") or []
+            # Show what the technician typed, not the corrected/rounded figure.
+            self.initial["value"] = readings[0] if len(readings) == 1 and raw.get("water_ug") is None else None
+            for key in ("pressure_kpa", "water_ug", "sample_g", "test_temperature_c"):
+                if key in self.fields and raw.get(key) is not None:
+                    self.initial[key] = raw[key]
 
     def replicate_readings(self):
         raw = self.cleaned_data.get("replicate_values") or ""
@@ -131,12 +184,95 @@ class ResultEntryForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         self.repeatability_exceeded = False
+        self.raw_value = None
+        self.raw_inputs = {}
         method = self._method
+        if method is None:
+            return cleaned
+        calc = method.calculation or ""
+        step = method.report_step
+        unit = method.unit
+        tol = (step / 2 if step else 0) + 1e-9
         try:
-            values = self.replicate_readings()
+            readings = self.replicate_readings()
         except forms.ValidationError as e:
             self.add_error("replicate_values", e)
             return cleaned
+        typed = cleaned.get("value")
+        inputs = {}
+
+        water, mass = cleaned.get("water_ug"), cleaned.get("sample_g")
+        if calc == CALC_KF and (water is not None or mass is not None):
+            if water is None or not mass or mass <= 0:
+                self.add_error("sample_g" if water is not None else "water_ug",
+                               "Enter both the water found and the sample mass, or leave both blank.")
+                return cleaned
+            if readings:
+                self.add_error("replicate_values", "Enter one determination per result when calculating from \u00b5g and grams.")
+                return cleaned
+            calculated = kf_mg_per_kg(water, mass)
+            if typed is not None and abs(typed - calculated) > max(tol, 0.005 * abs(calculated)):
+                self.add_error("value", f"{format_value(calculated, step)} {unit} is what the water found and sample mass give. "
+                                        "Leave the result blank to use it, or correct the inputs.")
+                return cleaned
+            readings = [calculated]
+            inputs.update(water_ug=water, sample_g=mass)
+        elif readings:
+            avg = sum(readings) / len(readings)
+            if typed is not None and abs(typed - avg) > tol:
+                self.add_error("value", f"This doesn't match the average of the replicates ({format_value(avg, None)} {unit}). "
+                                        "Leave it blank to use the average, or correct the readings.")
+                return cleaned
+        else:
+            if typed is None:
+                self.add_error("value", "Enter the result.")
+                return cleaned
+            readings = [typed]
+        inputs["readings"] = readings
+
+        corrected = list(readings)
+        pressure = cleaned.get("pressure_kpa")
+        if calc in (CALC_D86, CALC_D93) and pressure is not None:
+            if not 50 <= pressure <= 110:
+                self.add_error("pressure_kpa", "Barometric pressure is normally 80\u2013106 kPa. Check the units (kPa, not hPa or mmHg).")
+                return cleaned
+            fn = d86_correction if calc == CALC_D86 else d93_correction
+            corrected = [r + fn(r, pressure) for r in readings]
+            mean_obs = sum(readings) / len(readings)
+            inputs.update(pressure_kpa=pressure, correction=round(fn(mean_obs, pressure), 4),
+                          standard="ASTM D86" if calc == CALC_D86 else "ASTM D93")
+        if cleaned.get("test_temperature_c") is not None:
+            inputs["test_temperature_c"] = cleaned["test_temperature_c"]
+
+        raw = sum(corrected) / len(corrected)
+        if len(corrected) >= 2:
+            r = method.repeatability_at(raw)
+            spread = max(corrected) - min(corrected)
+            if r and spread > r + 1e-9:
+                self.repeatability_exceeded = True
+                if not cleaned.get("record_anyway"):
+                    self.add_error(
+                        "replicate_values",
+                        f"The readings differ by {spread:.3g} {unit}, more than this method allows at this level "
+                        f"(repeatability r = {r:.3g} {unit}). Repeat the test, or tick \u201cRecord anyway\u201d with a reason.",
+                    )
+                elif not cleaned.get("override_reason"):
+                    self.add_error("override_reason", "Say why the result is being recorded without a retest.")
+
+        reported = method.round_result(raw)
+        lo, hi = method.plausible_min, method.plausible_max
+        if (lo is not None and reported < lo) or (hi is not None and reported > hi):
+            if not cleaned.get("confirm_value"):
+                rng = f"{lo:g} to {hi:g}" if lo is not None and hi is not None else (f"above {lo:g}" if lo is not None else f"below {hi:g}")
+                self.add_error("value", f"{format_value(reported, step)} {unit} is outside the usual range for this test ({rng} {unit}). "
+                                        "Check for a typing error (decimal point, units), or tick \u201cThe value is correct\u201d.")
+                return cleaned
+            inputs["plausibility_confirmed"] = True
+
+        cleaned["value"] = reported
+        self.raw_value = raw
+        self.raw_inputs = inputs
+        return cleaned
         r = getattr(method, "repeatability_limit", None)
         if r and len(values) >= 2:
             spread = max(values) - min(values)

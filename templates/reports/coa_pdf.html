@@ -73,17 +73,11 @@
   .notes { font-size: 8.3px; color: #475467; margin-top: 6px; }
   .notes p { margin: 2px 0; }
 
-  .sign { width: 100%; margin-top: 2px; }
   .verify { width: 100%; margin-top: 12px; border: 0.6px solid #c9ced8; }
   .verify td { vertical-align: middle; padding: 6px 8px; font-size: 8.3px; color: #475467; }
   .verify .qr { width: 2.3cm; }
   .verify .qr img { width: 2.0cm; height: 2.0cm; }
   .verify b { color: #1e2a44; }
-  .sign td { vertical-align: top; width: 33%; padding-right: 10px; font-size: 8.8px; }
-  .sign .lbl { font-size: 7.8px; color: #667085; text-transform: uppercase; letter-spacing: 0.4px; }
-  .sign .who { font-weight: bold; margin-top: 3px; }
-  .sign .line { border-bottom: 0.8px solid #1e2a44; height: 26px; margin-top: 6px; }
-  .sign .stamp { border: 0.8px dashed #98a2b3; height: 52px; text-align: center; color: #98a2b3; font-size: 7.8px; padding-top: 20px; }
 
   .annex-title { font-size: 12px; font-weight: bold; color: #1e2a44; margin: 0 0 2px; }
   .annex-intro { font-size: 8.3px; color: #475467; margin: 0 0 8px; }
@@ -190,29 +184,9 @@
 </table>
 
 <div class="notes">
-  {% if any_uncertainty %}<p>&plusmn; values are the expanded measurement uncertainty ({{ uncertainty_basis }}). Conformity decisions compare the measured value with the specification limit (simple acceptance).</p>{% endif %}
+  <p>{% if any_uncertainty %}&plusmn; values are the expanded measurement uncertainty ({{ uncertainty_basis }}). {% endif %}Results are rounded to the reporting precision of each test method (ASTM E29) and the rounded value is compared with the specification limit (simple acceptance).</p>
   {% if sample.notes %}<p><b>Remarks:</b> {{ sample.notes }}</p>{% endif %}
 </div>
-
-<div class="h2">5 &nbsp;Authorisation</div>
-<table class="sign">
-  <tr>
-    <td>
-      <div class="lbl">Tested by</div>
-      <div class="who">{% for t in testers %}{{ t }}{% if not forloop.last %}, {% endif %}{% empty %}&mdash;{% endfor %}</div>
-    </td>
-    <td>
-      <div class="lbl">Approved and issued by</div>
-      {% if certificate %}
-      <div class="who">{{ issuer_name }}</div>
-      <div class="muted">{{ issuer_role }}{% if issuer_role %} &middot; {% endif %}{{ certificate.issued_at|date:"j M Y" }}</div>
-      {% else %}<div class="who muted">Not yet issued</div>{% endif %}
-      <div class="line"></div>
-      <div class="muted" style="font-size:7.5px;">Signature</div>
-    </td>
-    <td><div class="stamp">Laboratory stamp</div></td>
-  </tr>
-</table>
 
 {% if verify_qr %}
 <table class="verify">

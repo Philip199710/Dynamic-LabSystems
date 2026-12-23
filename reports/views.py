@@ -72,7 +72,13 @@ def coa_context(sample):
         }
         if result:
             # Report the uncertainty to sensible precision and the result to match it.
-            if u:
+            if method.report_step:
+                # The reported value, at the method's reporting precision (the
+                # same rounded figure the verdict was based on).
+                row["value_display"] = method.format_value(result.value)
+                if u:
+                    row["uncertainty_display"] = _num(u, max(_decimals(u), 0))
+            elif u:
                 u_dec = min(4, max(_decimals(u), 0))
                 row["uncertainty_display"] = _num(u, u_dec)
                 row["value_display"] = _num(result.value, max(u_dec, 0))

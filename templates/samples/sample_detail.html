@@ -124,10 +124,11 @@
       <td><span class="badge {{ t.status|lower }}">{{ t.get_status_display }}</span></td>
       <td>
         {% if t.result %}
-          {{ t.result.value }} {{ t.test_method.unit }}
+          {{ t.result.value_display }} {{ t.test_method.unit }}
           {% if t.result.pass_fail == True %}<span class="badge pass">PASS</span>
           {% elif t.result.pass_fail == False %}<span class="badge fail">OUT OF SPEC</span>
           {% else %}<span class="badge unknown">no spec</span>{% endif %}
+          {% if t.result.working %}<div class="muted result-working">{{ t.result.working }}</div>{% endif %}
         {% else %}<span class="muted">—</span>{% endif %}
       </td>
       <td>

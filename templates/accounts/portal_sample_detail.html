@@ -51,7 +51,7 @@
       <td class="muted">{{ row.test_method.standard_reference }}</td>
       <td>
         {% if row.result %}
-          {{ row.result.value }} {{ row.test_method.unit }}
+          {{ row.result.value_display }} {{ row.test_method.unit }}
         {% else %}<span class="muted">pending</span>{% endif %}
       </td>
       <td>

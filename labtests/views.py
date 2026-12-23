@@ -63,6 +63,12 @@ def enter_result(request, pk):
             result.sample_test = sample_test
             result.entered_by = request.user
             result.repeatability_exceeded = form.repeatability_exceeded
+            result.raw_value = form.raw_value
+            result.raw_inputs = form.raw_inputs
+            if form.raw_inputs.get("plausibility_confirmed"):
+                note = "Result outside the usual range for this test; confirmed as correct by the technician."
+                if note not in (result.notes or ""):
+                    result.notes = f"{result.notes}\n{note}".strip() if result.notes else note
             if form.repeatability_exceeded:
                 note = f"Replicates exceeded repeatability limit; recorded anyway: {form.cleaned_data['override_reason']}"
                 result.notes = f"{result.notes}\n{note}".strip() if result.notes else note
