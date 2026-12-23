@@ -200,6 +200,21 @@ class WrongPasswordLimitTests(TestCase):
             created_at=timezone.now() - timezone.timedelta(minutes=16))
         self.assertEqual(self.attempt(PW).status_code, 302)
 
+    def test_admin_team_login_is_not_paused(self):
+        User.objects.create_superuser("boss", "boss@x.test", PW)
+        for _ in range(8):
+            self.client.post(reverse("dynamic_login"), {"username": "boss", "password": "wrong"})
+        resp = self.client.post(reverse("dynamic_login"), {"username": "boss", "password": PW})
+        self.assertNotContains(resp, "Too many wrong passwords", status_code=resp.status_code)
+        self.assertTrue(resp.wsgi_request.user.is_authenticated)
+
+    def test_admin_team_still_limited_per_computer(self):
+        User.objects.create_superuser("boss", "boss@x.test", PW)
+        for _ in range(20):
+            self.client.post(reverse("dynamic_login"), {"username": "boss", "password": "wrong"})
+        resp = self.client.post(reverse("dynamic_login"), {"username": "boss", "password": PW})
+        self.assertContains(resp, "Too many wrong passwords")
+
     def test_portal_sign_in_is_limited_too(self):
         u = User.objects.create_user("buyer@client.test", email="buyer@client.test", password=PW)
         lab_client = LabClient.objects.create(name="Acme Fuels", lab=default_lab())

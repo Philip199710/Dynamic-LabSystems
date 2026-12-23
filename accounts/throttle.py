@@ -1,7 +1,8 @@
 """Slow down password guessing.
 
 After 5 wrong passwords for one login within 15 minutes (or 20 from one
-address), sign-in for that login/address is paused until the oldest of
+address), sign-in for that login/address is paused (admin-team logins are
+only limited per address) until the oldest of
 those attempts is 15 minutes old. Uses the sign-in log, so it works the
 same across all server workers.
 """
@@ -21,12 +22,26 @@ def minutes_locked(username, ip):
     now = timezone.now()
     recent = LoginEvent.objects.filter(outcome=LoginEvent.OUTCOME_FAILED, created_at__gte=now - WINDOW)
     waits = []
-    for qs, limit in ((recent.filter(username__iexact=username or ""), MAX_PER_LOGIN),
-                      (recent.filter(ip=ip) if ip else recent.none(), MAX_PER_ADDRESS)):
+    checks = [(recent.filter(ip=ip) if ip else recent.none(), MAX_PER_ADDRESS)]
+    if not _is_admin_team(username):
+        checks.insert(0, (recent.filter(username__iexact=username or ""), MAX_PER_LOGIN))
+    for qs, limit in checks:
         times = list(qs.order_by("-created_at").values_list("created_at", flat=True)[:limit])
         if len(times) >= limit:
             waits.append((times[-1] + WINDOW - now).total_seconds())
     return max(1, math.ceil(max(waits) / 60)) if waits else 0
+
+
+def _is_admin_team(username):
+    """Admin-team logins (staff/superusers) are never paused per login, so
+    people sharing an admin account cannot lock each other out. The
+    per-computer limit (MAX_PER_ADDRESS) still applies to them."""
+    from django.contrib.auth import get_user_model
+
+    if not username:
+        return False
+    return get_user_model().objects.filter(username__iexact=username).filter(
+        is_active=True).exclude(is_staff=False, is_superuser=False).exists()
 
 
 class ThrottledLoginMixin:
