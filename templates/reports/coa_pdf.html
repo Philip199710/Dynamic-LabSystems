@@ -9,8 +9,8 @@
     size: a4 portrait;
     margin: 0;{% if not certificate and draft_watermark %}
     background-image: url("{{ draft_watermark }}");{% endif %}
-    @frame header_frame { -pdf-frame-content: coa-header; left: 1.6cm; width: 17.8cm; top: 1.0cm; height: 3.0cm; }
-    @frame content_frame { left: 1.6cm; width: 17.8cm; top: 3.75cm; height: 22.8cm; }
+    @frame header_frame { -pdf-frame-content: coa-header; left: 1.6cm; width: 17.8cm; top: 1.0cm; height: 3.5cm; }
+    @frame content_frame { left: 1.6cm; width: 17.8cm; top: 4.6cm; height: 21.9cm; }
     @frame footer_frame { -pdf-frame-content: coa-footer; left: 1.6cm; width: 17.8cm; top: 26.75cm; height: 2.3cm; }
   }
   body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5px; color: #1e2a44; line-height: 1.35; }
@@ -18,21 +18,24 @@
   .muted { color: #667085; }
   .mono { font-family: Courier, "Courier New", monospace; }
 
-  /* ---- header (every page) ---- */
-  .hd { width: 100%; }
-  .hd td { vertical-align: top; }
-  .hd-logo { width: 1.7cm; }
-  .hd-logo img { width: 1.45cm; height: 1.45cm; }
-  .hd-lab { padding-left: 8px; }
-  .hd-lab .name { font-size: 13.5px; font-weight: bold; color: #1e2a44; }
-  .hd-lab .addr { font-size: 8.3px; color: #475467; margin-top: 2px; }
-  .hd-doc { text-align: right; width: 6.2cm; }
-  .hd-doc .doc { font-size: 12.5px; font-weight: bold; letter-spacing: 0.4px; color: #1e2a44; }
-  .hd-doc .no { font-size: 9px; margin-top: 3px; }
-  .hd-doc .draft { font-size: 9px; font-weight: bold; color: #c42b22; margin-top: 3px; }
-  .hd-rule { height: 3px; background-color: #1e2a44; margin-top: 6px; }
-  .hd-accent { height: 2px; width: 2.6cm; background-color: #e5573f; }
-
+  /* ---- header (every page): document-control box ---- */
+  .fm { width: 100%; }
+  .fm td { vertical-align: top; }
+  .fm-logo { width: 1.75cm; }
+  .fm-logo img { width: 1.5cm; height: 1.5cm; }
+  .fm-lab { padding-left: 6px; }
+  .fm-name { font-size: 14px; font-weight: bold; color: #1e2a44; }
+  .fm-addr { font-size: 8.2px; color: #475467; margin-top: 2px; }
+  .fm-acc { font-size: 8.2px; color: #1e2a44; font-weight: bold; margin-top: 3px; }
+  .fm-box-cell { width: 6.4cm; }
+  .fm-box { width: 100%; border: 0.8px solid #1e2a44; }
+  .fm-box td { font-size: 8.4px; padding: 2.5px 5px; border-bottom: 0.5px solid #c9ced8; }
+  .fm-box td.k { color: #667085; width: 2.3cm; border-right: 0.5px solid #c9ced8; }
+  .fm-box td.v { font-weight: bold; color: #1e2a44; font-family: Courier, monospace; }
+  .fm-draft { color: #c42b22; }
+  .fm-bar { width: 100%; margin-top: 7px; }
+  .fm-tab { width: 5px; background-color: #e5573f; }
+  .fm-title { background-color: #1e2a44; color: #ffffff; font-size: 11.5px; font-weight: bold; letter-spacing: 2px; padding: 5px 8px; }
   /* ---- footer (every page) ---- */
   .ft-rule { height: 0.7px; background-color: #c9ced8; }
   .ft { width: 100%; margin-top: 4px; }
@@ -96,28 +99,25 @@
 
 <!-- Header: repeated on every page -->
 <div id="coa-header">
-  <table class="hd">
-    <tr>
-      <td class="hd-logo"><img src="{{ logo_data_uri }}" alt=""></td>
-      <td class="hd-lab">
-        <div class="name">{{ lab_name }}</div>
-        <div class="addr">{% if lab.address %}{{ lab.address|linebreaksbr }}<br>{% elif lab.location %}{{ lab.location }}{% if lab.country %}, {{ lab.country }}{% endif %}<br>{% endif %}{% if lab.phone %}Tel {{ lab.phone }}{% endif %}{% if lab.phone and lab.contact_email %} &middot; {% endif %}{{ lab.contact_email }}{% if lab.website %} &middot; {{ lab.website }}{% endif %}</div>
-        {% if lab.accreditation %}<div class="addr"><b>{{ lab.accreditation }}</b></div>{% endif %}
-      </td>
-      <td class="hd-doc">
-        <div class="doc">CERTIFICATE OF ANALYSIS</div>
-        {% if certificate %}
-        <div class="no">No. <b class="mono">{{ certificate.certificate_number }}</b></div>
-        <div class="no">Issued {{ certificate.issued_at|date:"j M Y" }}</div>
-        {% else %}
-        <div class="draft">DRAFT &mdash; NOT ISSUED</div>
-        <div class="no muted">Preview {{ generated_at|date:"j M Y, H:i" }}</div>
-        {% endif %}
-      </td>
-    </tr>
-  </table>
-  <div class="hd-rule"></div>
-  <div class="hd-accent"></div>
+<table class="fm">
+  <tr>
+    <td class="fm-logo"><img src="{{ logo_data_uri }}" alt=""></td>
+    <td class="fm-lab">
+      <div class="fm-name">{{ lab_name }}</div>
+      <div class="fm-addr">{% if lab.address %}{{ lab.address|linebreaksbr }}<br>{% elif lab.location %}{{ lab.location }}{% if lab.country %}, {{ lab.country }}{% endif %}<br>{% endif %}{% if lab.phone %}Tel {{ lab.phone }}{% endif %}{% if lab.phone and lab.contact_email %} &middot; {% endif %}{{ lab.contact_email }}{% if lab.website %}<br>{{ lab.website }}{% endif %}</div>
+      {% if lab.accreditation %}<div class="fm-acc">{{ lab.accreditation }}</div>{% endif %}
+    </td>
+    <td class="fm-box-cell">
+      <table class="fm-box">
+        <tr><td class="k">Certificate no.</td><td class="v">{% if certificate %}{{ certificate.certificate_number }}{% else %}<span class="fm-draft">DRAFT</span>{% endif %}</td></tr>
+        <tr><td class="k">Issue date</td><td class="v">{% if certificate %}{{ certificate.issued_at|date:"j M Y" }}{% else %}Not issued{% endif %}</td></tr>
+        <tr><td class="k">Sample no.</td><td class="v">{{ sample.sample_id }}</td></tr>
+        <tr><td class="k">Page</td><td class="v"><pdf:pagenumber>&nbsp;of&nbsp;<pdf:pagecount></td></tr>
+      </table>
+    </td>
+  </tr>
+</table>
+<table class="fm-bar"><tr><td class="fm-tab"></td><td class="fm-title">CERTIFICATE OF ANALYSIS</td></tr></table>
 </div>
 
 <!-- Footer: repeated on every page -->

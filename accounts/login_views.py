@@ -106,11 +106,15 @@ def _record_failure(request, form):
     username = (request.POST.get("username") or "")[:150]
     if not username:
         return
+    # A try made while the login is already paused is refused before the
+    # password is checked, so it must not count as another wrong password
+    # (otherwise the pause keeps restarting, even with the right password).
+    locked = any(getattr(e, "code", None) == "locked" for e in form.non_field_errors().as_data())
     User = get_user_model()
     user = User.objects.filter(username=username).first()
     lab = getattr(getattr(user, "lab_membership", None), "lab", None) if user else None
     errors = " ".join(str(e) for e in form.non_field_errors())[:200]
-    record_event(request, user=user, username=username, lab=lab, outcome=LoginEvent.OUTCOME_FAILED, detail=errors)
+    record_event(request, user=user, username=username, lab=lab, outcome=LoginEvent.OUTCOME_BLOCKED if locked else LoginEvent.OUTCOME_FAILED, detail=errors)
 
 
 class AdminLoginView(LoginView):

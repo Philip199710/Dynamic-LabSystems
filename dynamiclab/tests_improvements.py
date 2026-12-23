@@ -186,6 +186,20 @@ class WrongPasswordLimitTests(TestCase):
         LoginEvent.objects.update(created_at=timezone.now() - timezone.timedelta(minutes=16))
         self.assertEqual(self.attempt(PW).status_code, 302)
 
+    def test_retrying_while_paused_does_not_extend_the_pause(self):
+        from django.utils import timezone
+        for _ in range(5):
+            self.attempt("wrong")
+        LoginEvent.objects.update(created_at=timezone.now() - timezone.timedelta(minutes=10))
+        for _ in range(3):  # user keeps trying while paused
+            self.assertContains(self.attempt(PW), "Too many wrong passwords")
+        self.assertEqual(LoginEvent.objects.filter(outcome=LoginEvent.OUTCOME_FAILED).count(), 5)
+        self.assertEqual(LoginEvent.objects.filter(outcome=LoginEvent.OUTCOME_BLOCKED).count(), 3)
+        # the original 5 wrong passwords age out: the right password works again
+        LoginEvent.objects.filter(outcome=LoginEvent.OUTCOME_FAILED).update(
+            created_at=timezone.now() - timezone.timedelta(minutes=16))
+        self.assertEqual(self.attempt(PW).status_code, 302)
+
     def test_portal_sign_in_is_limited_too(self):
         u = User.objects.create_user("buyer@client.test", email="buyer@client.test", password=PW)
         lab_client = LabClient.objects.create(name="Acme Fuels", lab=default_lab())
