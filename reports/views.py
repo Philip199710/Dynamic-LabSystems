@@ -261,3 +261,31 @@ def verify_certificate(request, number, token):
     ctx = coa_context(certificate.sample)
     ctx["valid"] = True
     return render(request, "reports/verify.html", ctx)
+
+
+def label_certificate(request, sample_pk, token):
+    """Public link printed as the QR code on sample labels (no sign-in).
+
+    Opens the issued certificate PDF once there is one; before that it says the
+    certificate is not issued yet and shows no results. The link carries a
+    signature made with the site's secret key, so it can't be guessed.
+    """
+    from samples.models import Sample
+
+    from .verify import label_token_ok, verify_url
+
+    sample = None
+    if label_token_ok(sample_pk, token):
+        sample = Sample.objects.select_related("lab", "fuel_type").filter(pk=sample_pk).first()
+    if sample is None:
+        return render(request, "reports/label_coa.html", {"valid": False}, status=404)
+    certificate = Certificate.objects.filter(sample=sample).first()
+    if certificate is None:
+        return render(request, "reports/label_coa.html", {"valid": True, "sample": sample})
+    pdf = build_coa_pdf_bytes(sample)
+    if pdf is None:
+        return HttpResponse("The certificate could not be generated. Please contact the laboratory.", status=500)
+    response = HttpResponse(pdf, content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="{certificate.certificate_number}.pdf"'
+    response["X-Robots-Tag"] = "noindex"
+    return response

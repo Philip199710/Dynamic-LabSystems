@@ -60,6 +60,11 @@ class TestMethod(models.Model):
         choices=CALC_CHOICES,
         help_text="Correction the system applies to the technician's readings for this standard.",
     )
+    hydrometer_base_c = models.FloatField(
+        "Hydrometers calibrated at (\u00b0C)", default=15.0, choices=[(15.0, "15 \u00b0C"), (20.0, "20 \u00b0C")],
+        help_text="For density by hydrometer: the reference temperature printed on the lab's hydrometers. Set once "
+                  "here so technicians don't have to choose it for every test.",
+    )
     reference_temperature = models.FloatField(
         "Reference temperature (\u00b0C)", null=True, blank=True,
         help_text="For density by hydrometer: the temperature the result is reported at, e.g. 15 or 20.",

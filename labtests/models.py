@@ -155,6 +155,9 @@ class TestResult(models.Model):
             dec = step_decimals(self.sample_test.test_method.report_step)
             raw_txt = f"{self.raw_value:.{dec + 2}f}" if dec is not None else format_value(self.raw_value, None)
             parts.append(f"{avg}{raw_txt} → reported {self.value_display} {unit}")
+        if d.get("not_converted"):
+            parts.append("NOT converted to the reference temperature (outside the ASTM D1250 table): recorded as "
+                         "entered at the technician's request")
         if d.get("plausibility_confirmed"):
             parts.append("outside the typo-check range, confirmed by the technician")
         return "; ".join(parts)

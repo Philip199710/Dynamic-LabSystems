@@ -389,3 +389,70 @@ class SpecPositionTests(SimpleTestCase):
         p = self.lim(715.4, 770.7).position(9000)
         self.assertTrue(p["clipped"])
         self.assertEqual(p["mark"], 98.5)
+
+
+@override_settings(GEOIP_LOOKUP=False)
+class MeniscusGuardTests(EntryHelpers, Base):
+    def test_large_meniscus_correction_is_refused_with_a_clear_message(self):
+        m = self.method(code="D1298M", standard_reference="ASTM D1298", unit="kg/m\u00b3", report_step=0.1,
+                        calculation=astm.CALC_D1298, reference_temperature=20)
+        resp, r = self.enter(m, {"value": 795.0, "test_temperature_c": 20, "meniscus_correction": 1075})
+        self.assertIsNone(r)
+        self.assertContains(resp, "Leave this")
+        self.assertContains(resp, "The value is correct")
+
+    def test_small_meniscus_correction_is_accepted(self):
+        m = self.method(code="D1298N", standard_reference="ASTM D1298", unit="kg/m\u00b3", report_step=0.1,
+                        calculation=astm.CALC_D1298, reference_temperature=20)
+        _, r = self.enter(m, {"value": 795.0, "test_temperature_c": 20, "meniscus_correction": 0.7})
+        self.assertEqual(r.raw_inputs["meniscus_correction"], 0.7)
+
+
+    def test_technician_can_override_and_save_unconverted(self):
+        m = self.method(code="D1298O", standard_reference="ASTM D1298", unit="kg/m\u00b3", report_step=0.1,
+                        calculation=astm.CALC_D1298, reference_temperature=20)
+        resp, r = self.enter(m, {"value": 653, "test_temperature_c": 20, "meniscus_correction": 1075})
+        self.assertIsNone(r)
+        st = SampleTest.objects.get(test_method=m)
+        self.client.post(reverse("labtests:enter_result", args=[st.pk]),
+                         {"value": 653, "test_temperature_c": 20, "meniscus_correction": 1075, "confirm_value": "on"})
+        r = TestResult.objects.get(sample_test=st)
+        self.assertEqual(r.value, 1728.0)
+        self.assertTrue(r.raw_inputs["not_converted"])
+        self.assertIn("without ASTM D1250 conversion", r.notes)
+        self.assertIn("NOT converted", r.working)
+
+
+@override_settings(GEOIP_LOOKUP=False)
+class SimpleEntryTests(EntryHelpers, Base):
+    def d1298(self, **kw):
+        return self.method(code="D1298S" + str(TestMethod.objects.count()), standard_reference="ASTM D1298",
+                           unit="kg/m\u00b3", report_step=0.1, calculation=astm.CALC_D1298, reference_temperature=20, **kw)
+
+    def test_technician_sees_only_reading_and_temperature(self):
+        from catalog.models import Instrument
+
+        m = self.d1298()
+        inst = Instrument.objects.create(name="Hydrometer set", lab=self.lab)
+        inst.test_methods.add(m)
+        st = SampleTest.objects.create(sample=self.sample, test_method=m)
+        self.as_user(self.analyst)
+        form = self.client.get(reverse("labtests:enter_result", args=[st.pk])).context["form"]
+        self.assertEqual([f.name for f in form.primary_fields()], ["value", "test_temperature_c"])
+        advanced = [f.name for f in form.advanced_fields()]
+        for name in ("hydrometer_base_c", "meniscus_correction", "replicate_values", "instrument", "notes"):
+            self.assertIn(name, advanced)
+        self.assertFalse(form.advanced_open())
+
+    def test_hydrometer_setting_comes_from_the_method(self):
+        m = self.d1298(hydrometer_base_c=20.0)
+        st = SampleTest.objects.create(sample=self.sample, test_method=m)
+        self.as_user(self.analyst)
+        page = self.client.get(reverse("labtests:enter_result", args=[st.pk])).content.decode()
+        self.assertIn('<option value="20" selected>', page)
+
+    def test_more_options_opens_when_something_inside_is_wrong(self):
+        m = self.d1298()
+        resp, r = self.enter(m, {"value": 795, "test_temperature_c": 20, "meniscus_correction": 1075})
+        self.assertIsNone(r)
+        self.assertContains(resp, '<details class="more-options" open>')

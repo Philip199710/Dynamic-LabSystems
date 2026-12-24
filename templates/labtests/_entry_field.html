@@ -1,0 +1,14 @@
+{% with m=sample_test.test_method %}
+<div class="field{% if field.name == 'value' %} field-primary{% endif %}">
+  <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
+  {% if field.name == "value" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">{{ m.unit }}</span></div>
+  {% elif field.name == "pressure_kpa" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">kPa</span></div>
+  {% elif field.name == "test_temperature_c" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">&deg;C</span></div>
+  {% elif field.name == "water_ug" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">&micro;g</span></div>
+  {% elif field.name == "sample_g" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">g</span></div>
+  {% elif field.name == "meniscus_correction" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">kg/m&sup3;</span></div>
+  {% else %}{{ field }}{% endif %}
+  {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+  {{ field.errors }}
+</div>
+{% endwith %}

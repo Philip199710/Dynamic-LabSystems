@@ -872,3 +872,14 @@ a.tr-chip:hover { outline: 2px solid #3d7bff; outline-offset: 1px; }
 .tag-ok { background: #e6f4ec; color: #157a43; }
 .tag-bad { background: #fdecea; color: #b42318; }
 .tag-plain { background: #eef0f4; color: #4b5568; }
+
+/* ---- Result entry: "More options" ---- */
+.more-options { margin: .25rem 0 1rem; border: 1px solid var(--border); border-radius: 10px; background: #fafbfc; }
+.more-options > summary { cursor: pointer; list-style: none; padding: .7rem .9rem; font-weight: 600; font-size: .9rem; color: var(--navy); display: flex; align-items: center; gap: .45rem; }
+.more-options > summary::-webkit-details-marker { display: none; }
+.more-options > summary::before { content: ""; width: .42rem; height: .42rem; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); transition: transform .15s; margin-right: .2rem; }
+.more-options[open] > summary::before { transform: rotate(45deg); }
+.more-options-body { padding: .2rem .9rem .4rem; border-top: 1px solid var(--border); }
+.more-options-body .field:first-child { margin-top: .8rem; }
+@media (max-width: 720px) { .more-hint { display: none; } }
+.vf-wait { background: #fff4dc; color: #8a5a00; }

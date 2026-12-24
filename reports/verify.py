@@ -43,3 +43,22 @@ def qr_png_data_uri(text):
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+# ---- Sample label QR: opens the sample's certificate PDF ----
+LABEL_SALT = "dynamic-labsystems.label-coa"
+
+
+def label_token(sample_pk):
+    return signing.Signer(salt=LABEL_SALT).signature(f"sample:{sample_pk}")[:16]
+
+
+def label_token_ok(sample_pk, tok):
+    return signing.constant_time_compare(label_token(sample_pk), tok or "")
+
+
+def label_coa_url(sample, request=None):
+    path = reverse("label_certificate", args=[sample.pk, label_token(sample.pk)])
+    if request is not None:
+        return request.build_absolute_uri(path)
+    return (getattr(settings, "SITE_URL", "") or "").rstrip("/") + path

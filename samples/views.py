@@ -218,7 +218,9 @@ def _label(request, sample):
     import qrcode
     import qrcode.image.svg
 
-    url = request.build_absolute_uri(reverse("samples:detail", args=[sample.pk]))
+    from reports.verify import label_coa_url
+
+    url = label_coa_url(sample, request)
     svg = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=0,
                       error_correction=qrcode.constants.ERROR_CORRECT_M).to_string(encoding="unicode")
     svg = svg.split("?>", 1)[-1]

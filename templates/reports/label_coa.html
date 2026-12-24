@@ -1,0 +1,26 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% if valid %}{{ sample.sample_id }}: certificate not issued yet{% else %}Link not recognised{% endif %} · Dynamic LabSystems</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/lab-mark.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <main class="login-wrap">
+    <div class="login-card vf-card">
+      <div class="login-logo">{% include "partials/lab_logo.html" with size="lg" %}</div>
+      {% if valid %}
+      <p class="vf-status vf-wait">Certificate not issued yet</p>
+      <h1 class="mono">{{ sample.sample_id }}</h1>
+      <p class="help vf-lead">{{ sample.fuel_type.name }}, received by <strong>{{ sample.lab.name }}</strong>{% if sample.date_received %} on {{ sample.date_received|date:"j F Y" }}{% endif %}. Testing is not finished or the results have not been approved yet. Scan this label again later: it will open the certificate of analysis once it is issued.</p>
+      {% else %}
+      <p class="vf-status vf-no">Link not recognised</p>
+      <p class="help vf-lead">This code doesn't match a sample in Dynamic LabSystems. Check that the label is not damaged, or contact the laboratory.</p>
+      {% endif %}
+    </div>
+  </main>
+</body>
+</html>

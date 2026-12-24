@@ -135,7 +135,8 @@ class ResultEntryForm(forms.ModelForm):
         label="Hydrometer calibrated at", help_text="Reference temperature marked on the hydrometer (ISO 649 / ASTM E100).",
     )
     meniscus_correction = forms.FloatField(
-        required=False, label="Meniscus correction (kg/m³), opaque samples only",
+        required=False,
+        label="Meniscus correction (kg/m³), opaque samples only",
         help_text="With its sign, from ASTM D1298 Table 1 or the hydrometer certificate. Added to the reading. "
                   "Leave blank for transparent samples.",
     )
@@ -162,9 +163,13 @@ class ResultEntryForm(forms.ModelForm):
             self.fields["test_temperature_c"].required = True
             self.fields["test_temperature_c"].help_text = "Temperature of the sample when the reading was taken."
         if calc == CALC_D1298:
+            if "hydrometer_base_c" in self.fields and not self.is_bound:
+                self.initial.setdefault("hydrometer_base_c", f"{self._method.hydrometer_base_c or 15:g}")
             ref = self._method.reference_temperature or 15
             fuel = self._fuel
             self.fields["value"].label = "Hydrometer reading"
+            self.fields["test_temperature_c"].label = "Sample temperature"
+            self.fields["test_temperature_c"].help_text = "Read the thermometer in the cylinder at the same time."
             if fuel is not None and fuel.density_table == TABLE_NONE:
                 self.fields["value"].label = "Density"
                 self.fields["value"].help_text = (f"{fuel.name} isn't covered by the ASTM D1250 tables: enter the density "
@@ -172,11 +177,12 @@ class ResultEntryForm(forms.ModelForm):
                 for name in ("hydrometer_base_c", "meniscus_correction"):
                     del self.fields[name]
             else:
-                self.fields["value"].help_text = (f"As read on the scale. The system corrects it for the hydrometer glass and "
-                                                  f"converts it to {ref:g} °C (ASTM D1250).")
+                self.fields["value"].help_text = (f"The number on the scale where the liquid surface crosses it. The system "
+                                                  f"converts it to {ref:g} °C for you.")
         if calc == CALC_KF:
-            self.fields["value"].help_text = ("Leave blank to calculate mg/kg from the water found and sample mass, "
-                                              "or type the titrator's mg/kg result.")
+            self.fields["value"].label = "Water content shown on the titrator"
+            self.fields["value"].help_text = ("Or leave this blank and enter the water found and the sample mass under "
+                                              "More options.")
         elif calc in (CALC_D86, CALC_D93):
             self.fields["value"].label = "Observed reading"
         self.fields["value"].required = False
@@ -195,6 +201,36 @@ class ResultEntryForm(forms.ModelForm):
                         "meniscus_correction"):
                 if key in self.fields and raw.get(key) is not None:
                     self.initial[key] = f"{raw[key]:g}" if key == "hydrometer_base_c" else raw[key]
+
+    # Fields a technician fills in every time; everything else sits under "More options".
+    PRIMARY = ("value", "test_temperature_c")
+    OVERRIDES = ("confirm_value", "record_anyway", "override_reason")
+
+    def _instrument_is_primary(self):
+        return not self.initial.get("instrument") and not getattr(self.instance, "instrument_id", None)
+
+    def primary_fields(self):
+        names = list(self.PRIMARY) + (["instrument"] if self._instrument_is_primary() else [])
+        return [self[n] for n in self.fields if n in names]
+
+    def override_fields(self):
+        return [self[n] for n in self.fields if n in self.OVERRIDES]
+
+    def advanced_fields(self):
+        skip = set(self.PRIMARY) | set(self.OVERRIDES) | ({"instrument"} if self._instrument_is_primary() else set())
+        return [self[n] for n in self.fields if n not in skip]
+
+    def advanced_open(self):
+        """Open "More options" when something in it needs attention or was filled in."""
+        fields = self.advanced_fields()
+        if any(f.errors for f in fields):
+            return True
+        if self.is_bound:
+            return any((self.data.get(f.html_name) or "").strip() for f in fields
+                       if f.name in ("pressure_kpa", "meniscus_correction", "replicate_values", "water_ug", "sample_g"))
+        raw = (self.instance.raw_inputs or {}) if self.instance.pk else {}
+        return bool(raw.get("meniscus_correction") or raw.get("pressure_kpa") or len(raw.get("readings") or []) > 1
+                    or raw.get("water_ug") is not None)
 
     def replicate_readings(self):
         raw = self.cleaned_data.get("replicate_values") or ""
@@ -282,19 +318,38 @@ class ResultEntryForm(forms.ModelForm):
                 return cleaned
             base = cleaned.get("hydrometer_base_c") or 15.0
             men = cleaned.get("meniscus_correction") or 0.0
+            confirmed = bool(cleaned.get("confirm_value"))
+            if abs(men) > 5 and not confirmed:
+                self.add_error("meniscus_correction",
+                               f"{men:g} kg/m³ is far larger than a meniscus correction (usually -2 to +2). Leave this "
+                               "blank for clear samples such as jet fuel, diesel or petrol, or tick “The value is "
+                               "correct” to keep it.")
+                return cleaned
             ref = method.reference_temperature or 15.0
             table = self._fuel.density_table if self._fuel else "B"
             results = [d1298_density(r, t, base, ref, table, men) for r in readings]
             rho15 = sum(x[1] for x in results) / len(results)
             lo_d, hi_d = DENSITY_RANGES.get(table, (0, 1e9))
-            if not lo_d <= rho15 <= hi_d:
-                self.add_error("value", f"A density of {rho15:.1f} kg/m³ at 15 °C is outside the range of the "
-                                        f"ASTM D1250 table for this product ({lo_d:g}–{hi_d:g} kg/m³). "
-                                        "Check the reading and the product's conversion table.")
+            out_of_table = not lo_d <= rho15 <= hi_d
+            if out_of_table and confirmed:
+                # The technician insists: record the reading (plus any meniscus correction) as the
+                # density, unconverted, and say so on the record.
+                results = [(r + men, None, r + men) for r in readings]
+            if out_of_table and not confirmed:
+                self.add_error("value", f"This works out to {rho15:.1f} kg/m³ at 15 °C, which is outside what the "
+                                        f"ASTM D1250 table covers for this product ({lo_d:g}–{hi_d:g} kg/m³). "
+                                        "Check the hydrometer reading: type the number on the scale where the liquid "
+                                        "surface crosses it."
+                                        + (f" The meniscus correction ({men:+g}) is also added to the reading." if men else "")
+                                        + " To save it anyway, without the conversion, tick “The value is correct”.")
                 return cleaned
             corrected = [x[0] for x in results]
-            inputs.update(hydrometer_base_c=base, reference_c=ref, table=table, density_15=round(rho15, 3),
-                          glass_corrected=round(sum(x[2] for x in results) / len(results), 3))
+            if out_of_table:
+                inputs.update(hydrometer_base_c=base, reference_c=ref, table=table, not_converted=True,
+                              plausibility_confirmed=True)
+            else:
+                inputs.update(hydrometer_base_c=base, reference_c=ref, table=table, density_15=round(rho15, 3),
+                              glass_corrected=round(sum(x[2] for x in results) / len(results), 3))
             if men:
                 inputs["meniscus_correction"] = men
 
@@ -321,6 +376,8 @@ class ResultEntryForm(forms.ModelForm):
                 self.add_error("value", f"{format_value(reported, step)} {unit} is outside the usual range for this test ({rng} {unit}). "
                                         "Check for a typing error (decimal point, units), or tick \u201cThe value is correct\u201d.")
                 return cleaned
+            inputs["plausibility_confirmed"] = True
+        if inputs.get("meniscus_correction") is not None and abs(inputs["meniscus_correction"]) > 5:
             inputs["plausibility_confirmed"] = True
 
         cleaned["value"] = reported

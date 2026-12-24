@@ -66,7 +66,9 @@ def enter_result(request, pk):
             result.raw_value = form.raw_value
             result.raw_inputs = form.raw_inputs
             if form.raw_inputs.get("plausibility_confirmed"):
-                note = "Result outside the usual range for this test; confirmed as correct by the technician."
+                note = ("Result recorded without ASTM D1250 conversion (outside the table); confirmed by the technician."
+                        if form.raw_inputs.get("not_converted") else
+                        "Result outside the usual checks for this test; confirmed as correct by the technician.")
                 if note not in (result.notes or ""):
                     result.notes = f"{result.notes}\n{note}".strip() if result.notes else note
             if form.repeatability_exceeded:

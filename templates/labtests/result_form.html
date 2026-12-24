@@ -23,34 +23,28 @@
 <div class="card entry-main">
   <form method="post" data-enter-next id="result-form" data-preview="{% url 'labtests:preview_result' sample_test.pk %}">
     {% csrf_token %}
-    {% for field in form %}
+    {{ form.non_field_errors }}
+    {% for field in form.primary_fields %}{% include "labtests/_entry_field.html" %}{% endfor %}
+
+    {% for field in form.override_fields %}
     {% if field.name == "confirm_value" %}
-      {% if form.value.errors or field.value %}
+      {% if form.value.errors or form.meniscus_correction.errors or field.value %}
       <div class="field override-box field-check"><label for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label><div class="help">{{ field.help_text }}</div>{{ field.errors }}</div>
       {% endif %}
-    {% elif field.name == "record_anyway" or field.name == "override_reason" %}
-      {% if form.repeatability_exceeded or field.errors %}
+    {% elif form.repeatability_exceeded or field.errors %}
       <div class="field override-box{% if field.name == 'record_anyway' %} field-check{% endif %}">
         {% if field.name == "record_anyway" %}<label for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>{% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
         {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}{{ field.errors }}
       </div>
-      {% endif %}
-    {% else %}
-    <div class="field{% if field.name == 'value' %} field-primary{% endif %}">
-      <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
-      {% if field.name == "value" %}
-      <div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">{{ m.unit }}</span></div>
-      {% elif field.name == "pressure_kpa" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">kPa</span></div>
-      {% elif field.name == "test_temperature_c" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">&deg;C</span></div>
-      {% elif field.name == "water_ug" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">&micro;g</span></div>
-      {% elif field.name == "sample_g" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">g</span></div>
-      {% elif field.name == "meniscus_correction" %}<div class="input-unit">{{ field }}<span class="unit" aria-hidden="true">kg/m&sup3;</span></div>
-      {% else %}{{ field }}{% endif %}
-      {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
-      {{ field.errors }}
-    </div>
     {% endif %}
     {% endfor %}
+
+    <details class="more-options"{% if form.advanced_open %} open{% endif %}>
+      <summary>More options <span class="muted small more-hint">(supervisor settings, repeat readings, notes)</span></summary>
+      <div class="more-options-body">
+        {% for field in form.advanced_fields %}{% include "labtests/_entry_field.html" %}{% endfor %}
+      </div>
+    </details>
 
     <div class="preview" id="result-preview" aria-live="polite" hidden>
       <div class="preview-label">Will be reported as</div>
@@ -71,9 +65,9 @@
   <div class="section-title">This test</div>
   <dl class="side-list">
     <dt>Specification</dt><dd>{% if limit and limit.has_bounds %}<strong>{{ limit.range_display }} {{ m.unit }}</strong>{% else %}<span class="muted">none for {{ sample_test.sample.fuel_type.name }}: reported only</span>{% endif %}</dd>
-    <dt>Reported to</dt><dd>{% if m.report_step %}nearest {{ m.report_step|num }} {{ m.unit }}, rounded before it is judged (ASTM E29){% else %}<span class="muted">as entered</span>{% endif %}</dd>
+    <dt>Reported to</dt><dd>{% if m.report_step %}nearest {{ m.report_step|num }} {{ m.unit }}{% else %}<span class="muted">as entered</span>{% endif %}</dd>
     <dt>Repeatability (r)</dt><dd>{% if m.repeatability_display %}{{ m.repeatability_display }} {{ m.unit }}{% if m.repeatability_slope %} <span class="muted">(X = average)</span>{% endif %}{% else %}<span class="muted">not set</span>{% endif %}</dd>
-    {% if m.calculation %}<dt>Calculation</dt><dd>{{ m.get_calculation_display }}</dd>{% endif %}
+    {% if m.calculation %}<dt>Done for you</dt><dd>{% if m.calculation == "D1298_HYDROMETER" %}Converted to {{ m.reference_temperature|default:15|num }} &deg;C automatically{% elif m.calculation == "D86_PRESSURE" or m.calculation == "D93_PRESSURE" %}Pressure correction, if you enter the pressure under More options{% elif m.calculation == "KF_MASS" %}mg/kg worked out from water and sample mass, if you enter them{% else %}Test temperature recorded with the result{% endif %}</dd>{% endif %}
     <dt>Uncertainty (&plusmn;U)</dt><dd>{% if m.uncertainty %}{{ m.uncertainty|num }} {{ m.unit }}{% else %}<span class="muted">not set</span>{% endif %}</dd>
     <dt>Your sign-off</dt><dd>{% if authorised %}<span class="pass-text">Authorised</span>{% else %}<span class="muted">Not authorised for this test</span>{% endif %}</dd>
   </dl>

@@ -32,6 +32,7 @@ def healthz(request):
 
 urlpatterns = [
     path("healthz", healthz, name="healthz"),
+    path("verify/sample/<int:sample_pk>/<str:token>/coa.pdf", reports_views.label_certificate, name="label_certificate"),
     path("verify/<str:number>/<str:token>/", reports_views.verify_certificate, name="verify_certificate"),
     path("admin/login/", RedirectView.as_view(url=reverse_lazy("dynamic_login"), query_string=True)),
     path("admin/", admin.site.urls),
