@@ -883,3 +883,12 @@ a.tr-chip:hover { outline: 2px solid #3d7bff; outline-offset: 1px; }
 .more-options-body .field:first-child { margin-top: .8rem; }
 @media (max-width: 720px) { .more-hint { display: none; } }
 .vf-wait { background: #fff4dc; color: #8a5a00; }
+
+/* ---- Footer: company line ---- */
+.site-footer-copy a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.site-footer-copy a:hover { color: var(--navy); }
+.site-footer-legal { border-top: 1px solid var(--border); margin-top: .7rem; padding-top: .7rem; flex-wrap: wrap; gap: .25rem 1.5rem; }
+.site-footer-legal p { margin: 0; color: var(--muted); font-size: .74rem; line-height: 1.5; }
+.site-footer-legal p:first-child { flex: 1 1 32rem; }
+.site-footer-legal strong { color: var(--navy); font-weight: 600; }
+@media (max-width: 560px) { .site-footer-legal p:first-child { flex: none; } }

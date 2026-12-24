@@ -166,6 +166,21 @@ GEOIP_LOOKUP = os.environ.get("GEOIP_LOOKUP", "1") == "1" and "test" not in sys.
 # Branding
 SITE_NAME = "Dynamic LabSystems"
 
+# The company that makes and operates Dynamic LabSystems (shown in the site footer).
+COMPANY = {
+    "name": os.environ.get("COMPANY_NAME", "Dynamic APAC Company Limited"),
+    "address": os.environ.get(
+        "COMPANY_ADDRESS",
+        "No. 1106 Summer Hill Building, 3rd Floor, Office 3076 Sukhumvit Road, Prakhanong, Klongtoey, Bangkok 10110, Thailand"),
+    "country": "Thailand",
+    "phone": os.environ.get("COMPANY_PHONE", "+66 98 587 1107"),
+    "email": os.environ.get("COMPANY_EMAIL", "info@dynamicapac.com"),
+    "website": os.environ.get("COMPANY_WEBSITE", "www.dynamicapac.com"),
+    "vat": os.environ.get("COMPANY_VAT", "0105568182425"),
+}
+# Render sets RENDER_GIT_COMMIT on each deploy: shown as the version in the footer.
+RELEASE = (os.environ.get("RENDER_GIT_COMMIT") or "")[:7]
+
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     # HTTPS only. Cookies are never sent over plain http, http:// links are

@@ -8,6 +8,8 @@ def branding(request):
     admin = bool(user and is_dynamic_admin(user))
     ctx = {
         "SITE_NAME": getattr(settings, "SITE_NAME", "Dynamic LabSystems"),
+        "COMPANY": getattr(settings, "COMPANY", {}),
+        "RELEASE": getattr(settings, "RELEASE", ""),
         "IS_DYNAMIC_ADMIN": admin,
         "CURRENT_LAB": getattr(request, "lab", None) if user and user.is_authenticated else None,
         "THEME": _theme(request),

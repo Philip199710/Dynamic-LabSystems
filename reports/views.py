@@ -130,6 +130,7 @@ def coa_context(sample):
         "site_name": settings.SITE_NAME,
         "lab": lab,
         "lab_name": lab.name if lab else settings.SITE_NAME,
+        "company": getattr(settings, "COMPANY", {}),
         "logo_data_uri": (lab.logo_data_uri if lab and lab.logo_data else "")
         or _png_data_uri(settings.BASE_DIR / "static" / "img" / "lab-mark-256.png"),
     }

@@ -76,8 +76,12 @@
   <footer class="site-footer">
     <div class="site-footer-inner">
       <div class="site-footer-brand">{% include "partials/lab_logo.html" with compact=1 size="sm" uid="ftr" %}</div>
-      <p class="site-footer-tag">Internal fuel &amp; petroleum testing LIMS</p>
-      <p class="site-footer-copy">&copy; {% now "Y" %} {{ SITE_NAME }}. All rights reserved.</p>
+      <p class="site-footer-tag">Laboratory information management system for fuel &amp; petroleum testing</p>
+      <p class="site-footer-copy">Support: <a href="mailto:{{ COMPANY.email }}">{{ COMPANY.email }}</a> &middot; <a href="https://{{ COMPANY.website }}" target="_blank" rel="noopener">{{ COMPANY.website }}</a></p>
+    </div>
+    <div class="site-footer-inner site-footer-legal">
+      <p>{{ SITE_NAME }} is developed and operated by <strong>{{ COMPANY.name }}</strong>, {{ COMPANY.address }}. <span class="nowrap">Tel {{ COMPANY.phone }}</span> &middot; <span class="nowrap">VAT No. {{ COMPANY.vat }}</span></p>
+      <p>&copy; {% now "Y" %} {{ COMPANY.name }}. All rights reserved.{% if RELEASE %} &middot; Version {{ RELEASE }}{% endif %}</p>
     </div>
   </footer>
   <script>
