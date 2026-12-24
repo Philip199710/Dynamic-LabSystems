@@ -122,26 +122,42 @@
   {% if tests %}
   <div class="table-scroll">
   <table class="results-table">
-    <tr><th>Test</th><th>Assigned to</th><th>Due</th><th>Status</th><th>Result</th><th>Instrument</th><th><span class="sr-only">Actions</span></th></tr>
+    <tr><th>Test &middot; method</th><th>Result</th><th>Specification</th><th>Status</th><th>Instrument</th><th><span class="sr-only">Actions</span></th></tr>
     {% for t in tests %}
     <tr>
-      <td>{{ t.test_method.name }}<div class="muted small">{{ t.test_method.standard_reference }}</div></td>
-      <td>{{ t.assigned_to.get_username|default:"Unassigned" }}</td>
-      <td class="nowrap{% if t.overdue %} overdue-text{% endif %}">{{ t.due_date|date:"j M Y"|default:"—" }}</td>
-      <td><span class="badge {{ t.status|lower }}">{{ t.get_status_display }}</span></td>
+      <td><span class="rt-name">{{ t.test_method.name }}</span><div class="rt-sub mono">{{ t.test_method.standard_reference }}</div></td>
       <td>
         {% if t.result %}
-          <span class="result-value">{{ t.result.value_display }} {{ t.test_method.unit }}</span>
-          {% if t.result.pass_fail == True %}<span class="badge pass">PASS</span>
-          {% elif t.result.pass_fail == False %}<span class="badge fail">OUT OF SPEC</span>
-          {% else %}<span class="badge unknown">no spec</span>{% endif %}
-          {% if t.result.working %}<div class="muted result-working">{{ t.result.working }}</div>{% endif %}
+          <span class="rt-value mono">{{ t.result.value_display }}</span> <span class="rt-unit">{{ t.test_method.unit }}</span>
+          {% if t.result.pass_fail == True %}<span class="tag tag-ok">Conforms</span>
+          {% elif t.result.pass_fail == False %}<span class="tag tag-bad">Out of spec</span>
+          {% else %}<span class="tag tag-plain">Reported</span>{% endif %}
+          {% if t.result.working %}<div class="result-working">{{ t.result.working }}</div>{% endif %}
+          <div class="rt-signed">Entered by <b>{{ t.result.entered_by.get_full_name|default:t.result.entered_by.get_username|default:"unknown" }}</b> &middot; {{ t.result.entered_at|date:"j M Y, H:i" }}</div>
         {% else %}<span class="muted">&mdash;</span>{% endif %}
+      </td>
+      <td class="rt-spec">
+        {% with lim=t.spec_limit %}
+        {% if lim and lim.has_bounds %}<span class="mono">{{ lim.range_display }}</span>{% else %}<span class="muted">report only</span>{% endif %}
+        {% if t.spec_pos %}
+        <span class="specbar{% if t.result.pass_fail == False %} is-out{% endif %}" role="img" aria-label="Result {{ t.result.value_display }} against specification {{ lim.range_display }}">
+          <span class="specbar-band" style="left:{{ t.spec_pos.band_left }}%;width:{{ t.spec_pos.band_width }}%"></span>
+          <span class="specbar-mark" style="left:{{ t.spec_pos.mark }}%"></span>
+        </span>
+        {% endif %}
+        {% endwith %}
+      </td>
+      <td>
+        {% if t.status == "FAILED_RETEST" %}<span class="tag tag-bad">Retest</span>
+        {% elif t.result %}<span class="tag tag-ok">Complete</span>
+        {% elif t.overdue %}<span class="tag tag-bad">Overdue</span>
+        {% else %}<span class="tag tag-plain">Pending</span>{% endif %}
+        <div class="rt-sub">{{ t.assigned_to.get_username|default:"Unassigned" }}{% if t.due_date and not t.result %} &middot; due {{ t.due_date|date:"j M" }}{% endif %}</div>
       </td>
       <td>
         {% if t.result.instrument %}
           <a href="{% url 'catalog:instrument_detail' t.result.instrument_id %}">{{ t.result.instrument.name }}</a>
-          {% if t.result.instrument_in_calibration == False %}<br><span class="badge fail">overdue at test time</span>{% endif %}
+          {% if t.result.instrument_in_calibration == False %}<br><span class="tag tag-bad">Calibration overdue at test time</span>{% endif %}
         {% else %}<span class="muted">&mdash;</span>{% endif %}
       </td>
       <td>{% if sample.status != "DISPOSED" %}<a href="{% url 'labtests:enter_result' t.pk %}" class="btn small {% if t.result %}ghost{% else %}secondary{% endif %}">{% if t.result %}Edit{% else %}Enter result{% endif %}</a>{% endif %}</td>

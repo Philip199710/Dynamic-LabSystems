@@ -171,7 +171,9 @@ class EntryTests(EntryHelpers, Base):
         _, r = self.enter(m, {"value": 70.2}, spec={"max_value": 70})
         self.as_user(self.mgr)
         page = self.client.get(reverse("samples:detail", args=[self.sample.pk])).content.decode()
-        self.assertIn("70.0 \u00b0C", page)
+        self.assertIn('<span class="rt-value mono">70.0</span>', page)
+        self.assertIn("Entered by", page)
+        self.assertIn('class="specbar', page)
         self.assertIn("reported 70.0", page)
         coa = self.client.get(reverse("reports:coa_preview", args=[self.sample.pk])).content.decode()
         self.assertIn("<b>70.0</b>", coa)
@@ -356,3 +358,34 @@ class ScreenLayoutTests(EntryHelpers, Base):
         self.assertLess(html.index("Z late one"), html.index("M never"))
         self.assertLess(html.index("M never"), html.index("A good one"))
         self.assertIn("No calibration on record", html)
+
+
+class SpecPositionTests(SimpleTestCase):
+    def lim(self, lo=None, hi=None):
+        return SpecLimit(min_value=lo, max_value=hi)
+
+    def test_two_sided_band_and_mark(self):
+        p = self.lim(715.4, 770.7).position(752.2)
+        self.assertAlmostEqual(p["band_left"], 16.7, delta=0.1)
+        self.assertAlmostEqual(p["band_width"], 66.7, delta=0.1)
+        self.assertTrue(p["band_left"] < p["mark"] < p["band_left"] + p["band_width"])
+        self.assertFalse(p["clipped"])
+
+    def test_max_only_result_inside_and_outside(self):
+        inside = self.lim(hi=70).position(63)
+        self.assertLess(inside["mark"], inside["band_left"] + inside["band_width"])
+        outside = self.lim(hi=70).position(75)
+        self.assertGreater(outside["mark"], outside["band_left"] + outside["band_width"])
+
+    def test_min_only(self):
+        p = self.lim(lo=93).position(61.5)
+        self.assertLess(p["mark"], p["band_left"])
+
+    def test_no_limit_or_value(self):
+        self.assertIsNone(self.lim().position(5))
+        self.assertIsNone(self.lim(hi=1).position(None))
+
+    def test_far_outside_is_clipped_to_the_edge(self):
+        p = self.lim(715.4, 770.7).position(9000)
+        self.assertTrue(p["clipped"])
+        self.assertEqual(p["mark"], 98.5)

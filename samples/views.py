@@ -98,7 +98,11 @@ def sample_create(request):
 @login_required
 def sample_detail(request, pk):
     sample = get_object_or_404(scoped(Sample.objects.select_related("fuel_type", "received_by"), request), pk=pk)
-    tests = prime_spec_limits(sample.tests.select_related("sample", "test_method", "assigned_to", "testresult", "testresult__instrument").all())
+    tests = prime_spec_limits(sample.tests.select_related("sample", "test_method", "assigned_to", "testresult", "testresult__instrument",
+                                                      "testresult__entered_by").all())
+    for t in tests:
+        limit, result = t.spec_limit, t.result
+        t.spec_pos = limit.position(result.value) if (limit is not None and result is not None) else None
     custody_log = sample.custody_log.select_related("actor").all()
     assign_form = AssignTestForm(sample=sample)
     # Only offer methods that actually have a spec limit on file for this

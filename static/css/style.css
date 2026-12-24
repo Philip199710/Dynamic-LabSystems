@@ -852,3 +852,23 @@ a.tr-chip:hover { outline: 2px solid #3d7bff; outline-offset: 1px; }
 #wl-table tr.wl-gap td { padding: 0; height: .4rem; border: 0; background: transparent; }
 #wl-table tr.wl-gap + tr td { border-top: 1px solid #d5d9e2; }
 .wl-same { display: inline-block; width: .9rem; height: .9rem; margin-left: .55rem; border-left: 1.5px solid #c9ced8; border-bottom: 1.5px solid #c9ced8; border-bottom-left-radius: 3px; transform: translateY(-.25rem); }
+
+/* ---- Laboratory details: spec position bar, lab numbers, signed entries, status tags ---- */
+.mono { font-family: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace; }
+.rt-name { font-weight: 600; }
+.rt-sub { font-size: .76rem; color: var(--muted); margin-top: .15rem; }
+.rt-value { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.rt-unit { font-size: .82rem; color: var(--muted); margin-right: .35rem; }
+.rt-signed { font-size: .74rem; color: var(--muted); margin-top: .3rem; }
+.rt-signed b { color: var(--navy); font-weight: 600; }
+.rt-spec { min-width: 9.5rem; }
+.rt-spec .mono { font-size: .85rem; white-space: nowrap; }
+.results-table .result-working { font-size: .72rem; }
+.specbar { position: relative; display: block; width: 8.5rem; height: 6px; margin-top: .45rem; border-radius: 99px; background: #e9ecf1; }
+.specbar-band { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: #bfe3cf; }
+.specbar-mark { position: absolute; top: -4px; width: 3px; height: 14px; border-radius: 2px; background: #157a43; transform: translateX(-50%); box-shadow: 0 0 0 2px #fff; }
+.specbar.is-out .specbar-mark { background: #c62a21; }
+.tag { display: inline-block; padding: .12rem .45rem; border-radius: 5px; font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; vertical-align: middle; white-space: nowrap; }
+.tag-ok { background: #e6f4ec; color: #157a43; }
+.tag-bad { background: #fdecea; color: #b42318; }
+.tag-plain { background: #eef0f4; color: #4b5568; }

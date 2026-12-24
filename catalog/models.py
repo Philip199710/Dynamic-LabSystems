@@ -131,6 +131,40 @@ class SpecLimit(models.Model):
             return False
         return True
 
+    def position(self, value):
+        """Where a result sits against this limit, for a small spec bar.
+
+        Returns {"band_left", "band_width", "mark", "clipped"} in percent of the
+        bar's width, or None when there is no limit or no value. Two-sided limits
+        show the band with a quarter of its width as margin on each side; a
+        one-sided limit shows the acceptable side as the band, scaled so the
+        result and the limit both fit.
+        """
+        if value is None or not self.has_bounds:
+            return None
+        lo, hi = self.min_value, self.max_value
+        if lo is not None and hi is not None:
+            span = (hi - lo) or abs(hi) or 1.0
+            a, b = lo - span * 0.25, hi + span * 0.25
+            band = (lo, hi)
+        else:
+            limit = hi if hi is not None else lo
+            d = max(abs(value - limit) * 1.6, abs(limit) * 0.15, 1e-9)
+            if hi is not None:
+                a, b = limit - d, limit + d * 0.4
+                band = (a, limit)
+            else:
+                a, b = limit - d * 0.4, limit + d
+                band = (limit, b)
+        pos = lambda v: (v - a) / (b - a) * 100.0
+        mark = pos(value)
+        return {
+            "band_left": round(max(0.0, pos(band[0])), 1),
+            "band_width": round(min(100.0, pos(band[1])) - max(0.0, pos(band[0])), 1),
+            "mark": round(min(98.5, max(1.5, mark)), 1),
+            "clipped": mark < 0 or mark > 100,
+        }
+
     @property
     def has_bounds(self):
         return self.min_value is not None or self.max_value is not None
