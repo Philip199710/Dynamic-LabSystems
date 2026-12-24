@@ -13,7 +13,7 @@ def grant_role_permissions(sender=None, **kwargs):
     apps = ["quality", "catalog"]
     models = {
         "quality": ["qcmaterial", "qcrun", "nonconformity", "competence", "stockitem", "stockmovement"],
-        "catalog": ["testpackage", "maintenancerecord"],
+        "catalog": ["testpackage", "maintenancerecord", "calibrationrecord", "calibrationpoint"],
     }
 
     def perms(actions, only=None):

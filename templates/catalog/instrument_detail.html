@@ -25,14 +25,14 @@
     <div class="section-title">Calibration history</div>
     {% if records %}
     <table class="compact">
-      <tr><th>Performed</th><th>Next due</th><th>By</th><th>Certificate / ref</th><th>Notes</th></tr>
+      <tr><th>Calibrated</th><th>Next due</th><th>Certificate</th><th>Result</th><th><span class="sr-only">Open</span></th></tr>
       {% for r in records %}
       <tr>
-        <td style="white-space:nowrap;">{{ r.performed_at }}</td>
-        <td style="white-space:nowrap;">{{ r.next_due_date|default:"—" }}</td>
-        <td>{{ r.performed_by.get_username|default:"—" }}</td>
-        <td class="muted">{{ r.certificate_reference|default:"—" }}</td>
-        <td class="muted">{{ r.notes|default:"" }}</td>
+        <td class="nowrap">{{ r.performed_at|date:"j M Y" }}<div class="muted small">{% if r.kind == "IN_HOUSE" %}by our lab{% else %}outside company{% endif %}</div></td>
+        <td class="nowrap">{{ r.next_due_date|date:"j M Y"|default:"—" }}</td>
+        <td class="mono">{% if r.certificate_number %}{{ r.certificate_number }}{% elif r.kind == "IN_HOUSE" %}<span class="muted">draft</span>{% else %}{{ r.certificate_reference|default:"—" }}{% endif %}</td>
+        <td>{% if r.outcome == True %}<span class="tag tag-ok">Pass</span>{% elif r.outcome == False %}<span class="tag tag-bad">Fail</span>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="text-right"><a href="{% url 'catalog:calibration_detail' r.pk %}" class="btn small ghost">Open</a>{% if r.certificate_number %} <a href="{% url 'catalog:calibration_pdf' r.pk %}" class="btn small ghost" target="_blank" rel="noopener">PDF</a>{% endif %}</td>
       </tr>
       {% endfor %}
     </table>
@@ -44,6 +44,13 @@
   <div class="card">
     <div class="section-title">Record a calibration</div>
     {% if perms.catalog.add_calibrationrecord %}
+    <div class="cal-choice">
+      <a href="{% url 'catalog:calibration_new' instrument.pk %}" class="btn">Calibrate in-house &amp; issue certificate</a>
+      <p class="help">For checks your lab does itself against reference standards. You enter the check points and the system issues a numbered calibration certificate.</p>
+    </div>
+    <details class="more-options">
+      <summary>Calibrated by an outside company?</summary>
+      <div class="more-options-body">
     <form method="post">
       {% csrf_token %}
       {% for field in form %}
@@ -54,8 +61,10 @@
         {{ field.errors }}
       </div>
       {% endfor %}
-      <button type="submit" class="btn">Save calibration</button>
+      <button type="submit" class="btn secondary">Save outside calibration</button>
     </form>
+      </div>
+    </details>
     {% else %}
     <p class="empty">Recording a calibration requires Lab Manager or QA access.</p>
     {% endif %}

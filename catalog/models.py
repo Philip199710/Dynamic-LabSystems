@@ -299,10 +299,38 @@ class CalibrationRecord(models.Model):
         related_name="calibrations_performed",
     )
     certificate_reference = models.CharField(
-        max_length=100, blank=True, help_text="Calibration certificate or work order number, if any"
+        "Outside certificate no.", max_length=100, blank=True,
+        help_text="If an outside company calibrated it: the number on their certificate.",
     )
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    # In-house calibration with a certificate issued by this system.
+    KIND_IN_HOUSE = "IN_HOUSE"
+    KIND_EXTERNAL = "EXTERNAL"
+    KIND_CHOICES = [(KIND_IN_HOUSE, "Calibrated by our lab"), (KIND_EXTERNAL, "Calibrated by an outside company")]
+    kind = models.CharField("Who calibrated it", max_length=10, choices=KIND_CHOICES, default=KIND_EXTERNAL)
+    procedure = models.CharField(
+        "Procedure / method", max_length=200, blank=True,
+        help_text="e.g. Checked against certified reference hydrometers, lab procedure DAPAC-CAL-01",
+    )
+    reference_standard = models.TextField(
+        "Reference standards used", blank=True,
+        help_text="Each reference used, with its certificate number and expiry, e.g. "
+                  "\u201cReference thermometer RT-01, cert. NIMT-12345, valid to Mar 2027\u201d.",
+    )
+    ambient_temperature = models.FloatField("Room temperature (\u00b0C)", null=True, blank=True)
+    ambient_humidity = models.FloatField("Relative humidity (%)", null=True, blank=True)
+    uncertainty_note = models.CharField(
+        "Uncertainty of calibration", max_length=200, blank=True,
+        help_text="Optional, e.g. \u00b10.2 \u00b0C (k = 2)",
+    )
+    certificate_number = models.CharField(max_length=32, unique=True, null=True, blank=True, editable=False)
+    issued_at = models.DateTimeField(null=True, blank=True, editable=False)
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="calibrations_issued",
+        editable=False,
+    )
 
     class Meta:
         ordering = ["-performed_at", "-created_at"]
@@ -313,6 +341,63 @@ class CalibrationRecord(models.Model):
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
         self.instrument.sync_calibration_cache()
+
+    @property
+    def is_issued(self):
+        return bool(self.certificate_number)
+
+    @property
+    def outcome(self):
+        """True when every check point is within tolerance, False if any is out, None with no points."""
+        verdicts = [p.passed for p in self.points.all() if p.passed is not None]
+        if not verdicts:
+            return None
+        return all(verdicts)
+
+    def issue(self, user):
+        from django.db.models import Max
+        from django.utils import timezone
+
+        if self.certificate_number:
+            return
+        year = timezone.localdate().year
+        prefix = f"CAL-{year}-"
+        last = (CalibrationRecord.objects.filter(certificate_number__startswith=prefix)
+                .aggregate(m=Max("certificate_number"))["m"])
+        n = int(last.split("-")[-1]) + 1 if last else 1
+        self.certificate_number = f"{prefix}{n:04d}"
+        self.issued_at = timezone.now()
+        self.issued_by = user
+        self.save(update_fields=["certificate_number", "issued_at", "issued_by"])
+
+
+class CalibrationPoint(models.Model):
+    """One check point: the reference value, what the instrument read, and the allowed tolerance."""
+
+    record = models.ForeignKey(CalibrationRecord, on_delete=models.CASCADE, related_name="points")
+    quantity = models.CharField("What was checked", max_length=80, help_text="e.g. Density, Temperature, Water")
+    unit = models.CharField(max_length=20, blank=True)
+    reference_value = models.FloatField("Reference value")
+    measured_value = models.FloatField("Instrument reading")
+    tolerance = models.FloatField("Tolerance (\u00b1)", null=True, blank=True,
+                                  help_text="Largest error allowed. Blank = recorded only, not judged.")
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "pk"]
+
+    def __str__(self):
+        return f"{self.quantity} {self.reference_value} -> {self.measured_value}"
+
+    @property
+    def error(self):
+        return self.measured_value - self.reference_value
+
+    @property
+    def passed(self):
+        if self.tolerance is None:
+            return None
+        return abs(self.error) <= abs(self.tolerance) + 1e-9
 
 
 class TestPackage(models.Model):

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Calibrate {{ instrument.name }} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{% if record %}Edit calibration{% else %}Calibrate {{ instrument.name }}{% endif %}</h1>
+    <p class="subtitle">{{ instrument.name }}{% if instrument.serial_number %} &middot; serial {{ instrument.serial_number }}{% endif %}. Saved as a draft first; the certificate is issued from the next page.</p>
+  </div>
+  <a href="{% if record %}{% url 'catalog:calibration_detail' record.pk %}{% else %}{% url 'catalog:instrument_detail' instrument.pk %}{% endif %}" class="btn secondary">&larr; Back</a>
+</div>
+
+<form method="post" data-enter-next>
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="card">
+    <div class="section-title">1 &nbsp;Calibration details</div>
+    <div class="cal-grid">
+      {% for field in form %}
+      <div class="field{% if field.name == 'reference_standard' or field.name == 'procedure' or field.name == 'notes' %} cal-wide{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+        {{ field.errors }}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">2 &nbsp;Check points</div>
+    <p class="help" style="margin-top:0;">For each point: the true value of the reference (from its certificate), what the instrument showed, and the largest error allowed. Leave unused rows empty.</p>
+    {{ points.management_form }}
+    {{ points.non_form_errors }}
+    <div class="table-scroll">
+    <table class="cal-points">
+      <thead><tr><th>What was checked</th><th>Unit</th><th>Reference value</th><th>Instrument reading</th><th>Tolerance (&plusmn;)</th>{% if record %}<th>Remove</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for f in points %}
+      <tr>
+        {% for h in f.hidden_fields %}{{ h }}{% endfor %}
+        <td>{{ f.quantity }}{{ f.quantity.errors }}</td>
+        <td>{{ f.unit }}</td>
+        <td>{{ f.reference_value }}{{ f.reference_value.errors }}</td>
+        <td>{{ f.measured_value }}{{ f.measured_value.errors }}</td>
+        <td>{{ f.tolerance }}{{ f.tolerance.errors }}</td>
+        {% if record %}<td class="text-center">{% if f.instance.pk %}{{ f.DELETE }}{% endif %}</td>{% endif %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <button type="submit" class="btn">Save draft</button>
+</form>
+{% endblock %}

@@ -892,3 +892,14 @@ a.tr-chip:hover { outline: 2px solid #3d7bff; outline-offset: 1px; }
 .site-footer-legal p:first-child { flex: 1 1 32rem; }
 .site-footer-legal strong { color: var(--navy); font-weight: 600; }
 @media (max-width: 560px) { .site-footer-legal p:first-child { flex: none; } }
+
+/* ---- Calibration ---- */
+.cal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+.cal-grid .cal-wide { grid-column: 1 / -1; }
+@media (max-width: 720px) { .cal-grid { grid-template-columns: 1fr; } }
+.cal-points { width: 100%; }
+.cal-points th { font-size: .78rem; }
+.cal-points td { padding: .35rem .4rem; vertical-align: top; }
+.cal-points input { width: 100%; min-width: 6rem; }
+.cal-choice { margin-bottom: .9rem; }
+.cal-choice .help { margin: .45rem 0 0; }

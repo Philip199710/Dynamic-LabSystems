@@ -136,6 +136,27 @@ def coa_context(sample):
     }
 
 
+def letterhead_context(lab):
+    """Lab name, logo and details for the header of any PDF the lab issues."""
+    return {
+        "lab": lab,
+        "lab_name": lab.name if lab else settings.SITE_NAME,
+        "company": getattr(settings, "COMPANY", {}),
+        "logo_data_uri": (lab.logo_data_uri if lab and lab.logo_data else "")
+        or _png_data_uri(settings.BASE_DIR / "static" / "img" / "lab-mark-256.png"),
+    }
+
+
+def render_pdf(template, ctx):
+    """Render a template to PDF bytes with xhtml2pdf (None on failure)."""
+    _give_pdf_images_unique_names()
+    html = _pdf_safe_html(render_to_string(template, ctx))
+    out = io.BytesIO()
+    if pisa.CreatePDF(html, dest=out).err:
+        return None
+    return out.getvalue()
+
+
 def _pdf_safe_html(html):
     """Adjust the certificate HTML for the PDF engine (xhtml2pdf).
 

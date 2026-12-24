@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{% if record.is_issued %}{{ record.certificate_number }}{% else %}Calibration draft{% endif %} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{% if record.is_issued %}<span class="mono">{{ record.certificate_number }}</span>{% else %}Calibration (draft){% endif %}
+      {% if record.outcome == True %}<span class="tag tag-ok">Pass</span>{% elif record.outcome == False %}<span class="tag tag-bad">Fail</span>{% endif %}</h1>
+    <p class="subtitle"><a href="{% url 'catalog:instrument_detail' instrument.pk %}">{{ instrument.name }}</a> &middot; calibrated {{ record.performed_at|date:"j M Y" }}{% if record.next_due_date %} &middot; next due {{ record.next_due_date|date:"j M Y" }}{% endif %}</p>
+  </div>
+  <div class="page-actions">
+    {% if record.is_issued %}
+      <a href="{% url 'catalog:calibration_pdf' record.pk %}" class="btn" target="_blank" rel="noopener">Download certificate</a>
+    {% elif record.kind == "IN_HOUSE" %}
+      {% if can_issue %}
+      <form method="post" action="{% url 'catalog:calibration_issue' record.pk %}" onsubmit="return confirm('Issue calibration certificate for {{ instrument.name }}? It gets a permanent number and can no longer be changed.');">
+        {% csrf_token %}<button type="submit" class="btn">Issue certificate</button>
+      </form>
+      <a href="{% url 'catalog:calibration_edit' record.pk %}" class="btn secondary">Edit</a>
+      {% endif %}
+      <a href="{% url 'catalog:calibration_pdf' record.pk %}" class="btn secondary" target="_blank" rel="noopener">Preview draft (PDF)</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if record.outcome == False %}
+<div class="notice notice-red" role="alert"><strong>{{ failed }} point{{ failed|pluralize }} outside tolerance.</strong> Don't use {{ instrument.name }} for tests until it has been adjusted or repaired and calibrated again. Mark it out of service in data administration and log a problem.</div>
+{% endif %}
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="section-title">Calibration details</div>
+    <table class="compact kv-table">
+      <tr><th scope="row">Who calibrated it</th><td>{{ record.get_kind_display }}</td></tr>
+      {% if record.procedure %}<tr><th scope="row">Procedure</th><td>{{ record.procedure }}</td></tr>{% endif %}
+      {% if record.reference_standard %}<tr><th scope="row">Reference standards</th><td>{{ record.reference_standard|linebreaksbr }}</td></tr>{% endif %}
+      {% if record.ambient_temperature is not None %}<tr><th scope="row">Room temperature</th><td>{{ record.ambient_temperature }} &deg;C</td></tr>{% endif %}
+      {% if record.ambient_humidity is not None %}<tr><th scope="row">Humidity</th><td>{{ record.ambient_humidity }} %</td></tr>{% endif %}
+      {% if record.uncertainty_note %}<tr><th scope="row">Uncertainty</th><td>{{ record.uncertainty_note }}</td></tr>{% endif %}
+      {% if record.certificate_reference %}<tr><th scope="row">Outside certificate no.</th><td class="mono">{{ record.certificate_reference }}</td></tr>{% endif %}
+      <tr><th scope="row">Recorded by</th><td>{{ record.performed_by.get_full_name|default:record.performed_by.get_username|default:"—" }}</td></tr>
+      {% if record.is_issued %}<tr><th scope="row">Issued</th><td>{{ record.issued_at|date:"j M Y, H:i" }} by {{ record.issued_by.get_full_name|default:record.issued_by.get_username|default:"—" }}</td></tr>{% endif %}
+      {% if record.notes %}<tr><th scope="row">Remarks</th><td>{{ record.notes|linebreaksbr }}</td></tr>{% endif %}
+    </table>
+  </div>
+  <div class="card">
+    <div class="section-title">Check points</div>
+    {% if points %}
+    <table class="compact">
+      <tr><th>Checked</th><th class="text-right">Reference</th><th class="text-right">Reading</th><th class="text-right">Error</th><th class="text-right">Tolerance</th><th>Result</th></tr>
+      {% for p in points %}
+      <tr>
+        <td>{{ p.quantity }}{% if p.unit %} <span class="muted small">{{ p.unit }}</span>{% endif %}</td>
+        <td class="text-right mono">{{ p.ref_display }}</td>
+        <td class="text-right mono">{{ p.measured_display }}</td>
+        <td class="text-right mono">{{ p.error_display }}</td>
+        <td class="text-right mono">{% if p.tolerance is not None %}&plusmn;{{ p.tol_display }}{% else %}&mdash;{% endif %}</td>
+        <td>{% if p.passed == True %}<span class="tag tag-ok">Pass</span>{% elif p.passed == False %}<span class="tag tag-bad">Fail</span>{% else %}<span class="tag tag-plain">Recorded</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <div class="empty-state"><strong>No check points.</strong><span>{% if record.kind == "IN_HOUSE" %}Edit the calibration to add them before issuing the certificate.{% else %}This calibration was done by an outside company: see their certificate.{% endif %}</span></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
