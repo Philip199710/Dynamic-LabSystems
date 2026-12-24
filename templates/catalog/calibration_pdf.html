@@ -72,7 +72,7 @@
   <div class="p-red"></div>
   {% if not record.is_issued %}<div class="p-draft">DRAFT &mdash; NOT ISSUED</div>{% endif %}
   <div class="p-k">Certificate no.</div><div class="p-v mono">{% if record.is_issued %}{{ record.certificate_number }}{% else %}Draft{% endif %}</div>
-  <div class="p-k">Result</div><div class="p-big {% if record.outcome == True %}p-ok{% elif record.outcome == False %}p-bad{% else %}p-na{% endif %}">{% if record.outcome == True %}PASS{% elif record.outcome == False %}FAIL{% else %}RECORDED{% endif %}</div>
+  <div class="p-k">Result</div><div class="p-big {% if record.outcome == True %}p-ok{% elif record.outcome == False %}p-bad{% else %}p-na{% endif %}">{% if record.awaiting_readings %}PENDING{% elif record.outcome == True %}PASS{% elif record.outcome == False %}FAIL{% else %}RECORDED{% endif %}</div>
   <div class="p-k">Date of calibration</div><div class="p-v">{{ record.performed_at|date:"j M Y" }}</div>
   <div class="p-k">Next calibration due</div><div class="p-v">{{ record.next_due_date|date:"j M Y"|default:"Not set" }}</div>
   <div class="p-k">Instrument</div><div class="p-v">{{ instrument.name }}</div>
@@ -85,7 +85,7 @@
   <div class="m-addr">{% if lab.address %}{{ lab.address|linebreaksbr }}{% elif lab.location %}{{ lab.location }}{% if lab.country %}, {{ lab.country }}{% endif %}{% endif %}</div>
   <div class="m-addr">{% if lab.phone %}Tel {{ lab.phone }}{% endif %}{% if lab.phone and lab.contact_email %} &middot; {% endif %}{{ lab.contact_email }}</div>
   <div class="m-rule"></div>
-  <div class="m-stmt">This is to certify that the instrument identified on this certificate was calibrated on <b>{{ record.performed_at|date:"j F Y" }}</b> against the reference standards listed in section 2{% if record.outcome == True %}, and was found <b>within tolerance at every point checked</b>{% elif record.outcome == False %}, and was found <b style="color:#c42b22;">outside tolerance</b>{% endif %}.</div>
+  {% if record.awaiting_readings %}<div class="m-stmt"><b>Prepared for calibration.</b> The check points in section 3 are waiting for readings; this draft states no results.</div>{% else %}<div class="m-stmt">This is to certify that the instrument identified on this certificate was calibrated on <b>{{ record.performed_at|date:"j F Y" }}</b> against the reference standards listed in section 2{% if record.outcome == True %}, and was found <b>within tolerance at every point checked</b>{% elif record.outcome == False %}, and was found <b style="color:#c42b22;">outside tolerance</b>{% endif %}.</div>{% endif %}
   <div class="sec">1 &nbsp;Calibration details</div>
   <table class="kv">
     {% if instrument.instrument_type %}<tr><td class="k">Instrument type</td><td>{{ instrument.instrument_type }}</td></tr>{% endif %}
@@ -113,11 +113,11 @@
   <tr{% if forloop.counter|divisibleby:2 %} class="alt"{% endif %}>
     <td class="mono">{{ forloop.counter }}</td>
     <td><b>{{ p.quantity }}</b>{% if p.unit %} <span class="method">({{ p.unit }})</span>{% endif %}</td>
-    <td class="num mono">{{ p.ref_display }}</td>
-    <td class="num mono">{{ p.measured_display }}</td>
-    <td class="num mono">{{ p.error_display }}</td>
+    <td class="num mono">{{ p.ref_display|default:"&mdash;" }}</td>
+    <td class="num mono">{{ p.measured_display|default:"&mdash;" }}</td>
+    <td class="num mono">{{ p.error_display|default:"&mdash;" }}</td>
     <td class="num mono">{% if p.tolerance is not None %}&plusmn; {{ p.tol_display }}{% else %}<span class="na">&mdash;</span>{% endif %}</td>
-    <td>{% if p.passed == True %}<span class="pass">Pass</span>{% elif p.passed == False %}<span class="fail">Fail</span>{% else %}<span class="na">Recorded</span>{% endif %}</td>
+    <td>{% if p.passed == True %}<span class="pass">Pass</span>{% elif p.passed == False %}<span class="fail">Fail</span>{% elif not p.complete %}<span class="na">Awaiting</span>{% else %}<span class="na">Recorded</span>{% endif %}</td>
   </tr>
   {% empty %}
   <tr><td colspan="7" class="na">No check points recorded.</td></tr>
@@ -125,8 +125,8 @@
 </table>
 
 <table class="verdict-box">
-  <tr><td class="{% if record.outcome == True %}verdict-ok{% elif record.outcome == False %}verdict-bad{% else %}verdict-na{% endif %}">
-    <b>{% if record.outcome == True %}The instrument is within tolerance at every point checked and is fit for use.{% elif record.outcome == False %}The instrument is outside tolerance at {{ failed }} point{{ failed|pluralize }} checked and must not be used until it has been adjusted or repaired and calibrated again.{% else %}Results recorded without tolerances: no pass or fail statement is made.{% endif %}</b>
+  <tr><td class="{% if record.awaiting_readings %}verdict-na{% elif record.outcome == True %}verdict-ok{% elif record.outcome == False %}verdict-bad{% else %}verdict-na{% endif %}">
+    <b>{% if record.awaiting_readings %}Readings not yet entered: no pass or fail statement is made.{% elif record.outcome == True %}The instrument is within tolerance at every point checked and is fit for use.{% elif record.outcome == False %}The instrument is outside tolerance at {{ failed }} point{{ failed|pluralize }} checked and must not be used until it has been adjusted or repaired and calibrated again.{% else %}Results recorded without tolerances: no pass or fail statement is made.{% endif %}</b>
   </td></tr>
 </table>
 

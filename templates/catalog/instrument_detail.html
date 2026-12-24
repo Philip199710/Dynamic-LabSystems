@@ -31,7 +31,7 @@
         <td class="nowrap">{{ r.performed_at|date:"j M Y" }}<div class="muted small">{% if r.kind == "IN_HOUSE" %}by our lab{% else %}outside company{% endif %}</div></td>
         <td class="nowrap">{{ r.next_due_date|date:"j M Y"|default:"—" }}</td>
         <td class="mono">{% if r.certificate_number %}{{ r.certificate_number }}{% elif r.kind == "IN_HOUSE" %}<span class="muted">draft</span>{% else %}{{ r.certificate_reference|default:"—" }}{% endif %}</td>
-        <td>{% if r.outcome == True %}<span class="tag tag-ok">Pass</span>{% elif r.outcome == False %}<span class="tag tag-bad">Fail</span>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td>{% if r.kind == "IN_HOUSE" and not r.is_issued and r.awaiting_readings %}<span class="tag tag-warn">Awaiting readings</span>{% elif r.outcome == True %}<span class="tag tag-ok">Pass</span>{% elif r.outcome == False %}<span class="tag tag-bad">Fail</span>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
         <td class="text-right"><a href="{% url 'catalog:calibration_detail' r.pk %}" class="btn small ghost">Open</a>{% if r.certificate_number %} <a href="{% url 'catalog:calibration_pdf' r.pk %}" class="btn small ghost" target="_blank" rel="noopener">PDF</a>{% endif %}</td>
       </tr>
       {% endfor %}

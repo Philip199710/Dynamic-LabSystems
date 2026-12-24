@@ -97,10 +97,13 @@ def _point_rows(record):
 
     rows = list(record.points.all())
     for p in rows:
-        d = max(dec(p.reference_value), dec(p.measured_value))
-        p.ref_display, p.measured_display = fmt(p.reference_value, d), fmt(p.measured_value, d)
-        p.error_display = f"{p.error:+.{d}f}"
-        p.tol_display = fmt(abs(p.tolerance), max(d, dec(p.tolerance))) if p.tolerance is not None else ""
+        have = [x for x in (p.reference_value, p.measured_value) if x is not None]
+        d = max([dec(x) for x in have] + [0])
+        p.ref_display = fmt(p.reference_value, d) if p.reference_value is not None else ""
+        p.measured_display = fmt(p.measured_value, d) if p.measured_value is not None else ""
+        p.error_display = f"{p.error:+.{d}f}" if p.complete else ""
+        tol_d = max(d, dec(p.tolerance)) if p.tolerance is not None else 0
+        p.tol_display = fmt(abs(p.tolerance), tol_d) if p.tolerance is not None else ""
     return rows
 
 
@@ -112,9 +115,15 @@ def _calibration_or_404(request, pk):
 
 
 def _point_initial(instrument):
+    """Rows to pre-fill: the suggested plan for this kind of instrument, then spare rows."""
+    from .calibration_plans import plan_for
+
     method = instrument.test_methods.order_by("pk").first()
-    return [{"quantity": instrument.instrument_type or (method.name if method else ""),
-             "unit": method.unit if method else ""}]
+    spare = {"quantity": instrument.instrument_type or (method.name if method else ""),
+             "unit": method.unit if method else ""}
+    plan = plan_for(instrument)
+    rows = [{"quantity": q, "unit": u, "tolerance": t} for q, u, t in plan["points"]] if plan else []
+    return rows + [spare] * max(1, 5 - len(rows))
 
 
 @login_required
@@ -127,28 +136,46 @@ def calibration_new(request, pk):
     if not request.user.has_perm("catalog.add_calibrationrecord"):
         messages.error(request, "Recording a calibration requires Lab Manager or QA access.")
         return redirect("catalog:instrument_detail", pk=pk)
-    Points = calibration_point_formset(extra=5)
+    from .calibration_plans import plan_for
+
+    initial_rows = _point_initial(instrument)
+    Points = calibration_point_formset(extra=len(initial_rows))
     record = CalibrationRecord(instrument=instrument, kind=CalibrationRecord.KIND_IN_HOUSE)
     if request.method == "POST":
         form = InHouseCalibrationForm(request.POST, instance=record)
         points = Points(request.POST, instance=record, prefix="pt")
         if form.is_valid() and points.is_valid():
             if not any(f.has_changed() and not f.cleaned_data.get("DELETE") for f in points.forms):
-                messages.error(request, "Enter at least one check point: the reference value and what the instrument read.")
+                messages.error(request, "Enter at least one check point.")
             else:
                 record = form.save(commit=False)
-                record.performed_by = request.user
                 record.save()
                 points.instance = record
                 saved = points.save(commit=False)
                 for i, p in enumerate(saved):
                     p.order = i
                     p.save()
-                messages.success(request, "Calibration saved as a draft. Check it, then issue the certificate.")
+                # Whoever enters the readings carried out the calibration. A draft prepared
+                # in advance (no readings yet) gets its person when the readings are entered.
+                if not record.awaiting_readings:
+                    record.performed_by = request.user
+                    record.save(update_fields=["performed_by"])
+                if record.awaiting_readings:
+                    messages.success(request, "Calibration saved as a draft. Enter the readings for each point "
+                                              "(Edit), then issue the certificate.")
+                else:
+                    messages.success(request, "Calibration saved as a draft. Check it, then issue the certificate.")
                 return redirect("catalog:calibration_detail", pk=record.pk)
     else:
-        form = InHouseCalibrationForm(instance=record, initial={"performed_at": timezone.localdate()})
-        points = Points(instance=record, prefix="pt", initial=_point_initial(instrument) * 5)
+        today = timezone.localdate()
+        plan = plan_for(instrument)
+        try:
+            due = today.replace(year=today.year + 1)
+        except ValueError:  # 29 February
+            due = today.replace(year=today.year + 1, day=28)
+        form = InHouseCalibrationForm(instance=record, initial={
+            "performed_at": today, "next_due_date": due, "procedure": plan["procedure"] if plan else ""})
+        points = Points(instance=record, prefix="pt", initial=initial_rows)
     return render(request, "catalog/calibration_form.html",
                   {"instrument": instrument, "form": form, "points": points, "record": None})
 
@@ -175,6 +202,9 @@ def calibration_edit(request, pk):
                 if p.pk is None:
                     p.order = start + i
                 p.save()
+            if record.performed_by_id is None and record.points.exists() and not record.awaiting_readings:
+                record.performed_by = request.user
+                record.save(update_fields=["performed_by"])
             messages.success(request, "Calibration updated.")
             return redirect("catalog:calibration_detail", pk=pk)
     else:
@@ -204,10 +234,15 @@ def calibration_issue(request, pk):
         messages.info(request, f"Certificate {record.certificate_number} was already issued.")
     elif not record.points.exists():
         messages.error(request, "Add at least one check point before issuing the certificate.")
+    elif record.awaiting_readings:
+        n = record.awaiting_readings
+        messages.error(request, f"{n} check point{'s' if n != 1 else ''} still need{'' if n != 1 else 's'} the reference "
+                                "value and the instrument reading. Enter them (Edit) before issuing the certificate.")
     elif not record.reference_standard.strip():
         messages.error(request, "State the reference standards used before issuing the certificate.")
     else:
         record.issue(request.user)
+        record.instrument.sync_calibration_cache()
         if record.outcome is False:
             messages.warning(request, f"Certificate {record.certificate_number} issued: the instrument FAILED calibration. "
                                       "Mark it out of service until it is fixed and calibrated again.")

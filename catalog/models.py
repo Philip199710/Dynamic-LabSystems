@@ -269,7 +269,10 @@ class Instrument(models.Model):
         entered) so backdating or correcting an earlier calibration entry
         still resolves to the right cached values.
         """
-        latest = self.calibration_records.order_by("-performed_at", "-created_at").first()
+        # An in-house calibration only counts once its certificate has been issued;
+        # a draft (possibly still waiting for readings) does not make the instrument "calibrated".
+        latest = (self.calibration_records.exclude(kind="IN_HOUSE", certificate_number__isnull=True)
+                  .order_by("-performed_at", "-created_at").first())
         self.last_calibrated_at = latest.performed_at if latest else None
         self.calibration_due_date = latest.next_due_date if latest else None
         self.save(update_fields=["last_calibrated_at", "calibration_due_date"])
@@ -348,11 +351,21 @@ class CalibrationRecord(models.Model):
 
     @property
     def outcome(self):
-        """True when every check point is within tolerance, False if any is out, None with no points."""
-        verdicts = [p.passed for p in self.points.all() if p.passed is not None]
+        """True when every check point is within tolerance, False if any is out.
+
+        None when there are no points, or some points are still waiting for readings."""
+        pts = list(self.points.all())
+        if any(not p.complete for p in pts):
+            return None
+        verdicts = [p.passed for p in pts if p.passed is not None]
         if not verdicts:
             return None
         return all(verdicts)
+
+    @property
+    def awaiting_readings(self):
+        """Number of check points still missing a reference value or an instrument reading."""
+        return sum(1 for p in self.points.all() if not p.complete)
 
     def issue(self, user):
         from django.db.models import Max
@@ -377,8 +390,8 @@ class CalibrationPoint(models.Model):
     record = models.ForeignKey(CalibrationRecord, on_delete=models.CASCADE, related_name="points")
     quantity = models.CharField("What was checked", max_length=80, help_text="e.g. Density, Temperature, Water")
     unit = models.CharField(max_length=20, blank=True)
-    reference_value = models.FloatField("Reference value")
-    measured_value = models.FloatField("Instrument reading")
+    reference_value = models.FloatField("Reference value", null=True, blank=True)
+    measured_value = models.FloatField("Instrument reading", null=True, blank=True)
     tolerance = models.FloatField("Tolerance (\u00b1)", null=True, blank=True,
                                   help_text="Largest error allowed. Blank = recorded only, not judged.")
     order = models.PositiveSmallIntegerField(default=0)
@@ -390,12 +403,18 @@ class CalibrationPoint(models.Model):
         return f"{self.quantity} {self.reference_value} -> {self.measured_value}"
 
     @property
+    def complete(self):
+        return self.reference_value is not None and self.measured_value is not None
+
+    @property
     def error(self):
+        if not self.complete:
+            return None
         return self.measured_value - self.reference_value
 
     @property
     def passed(self):
-        if self.tolerance is None:
+        if self.tolerance is None or not self.complete:
             return None
         return abs(self.error) <= abs(self.tolerance) + 1e-9
 

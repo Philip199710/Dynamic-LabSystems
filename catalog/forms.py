@@ -33,7 +33,7 @@ class InHouseCalibrationForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["procedure"].required = True
-        self.fields["reference_standard"].required = True
+        self.fields["reference_standard"].help_text = "Needed before the certificate can be issued."
         self.fields["next_due_date"].help_text = "Usually 6 or 12 months after the calibration date."
 
     def clean(self):
@@ -49,13 +49,16 @@ class InHouseCalibrationForm(forms.ModelForm):
 
 class CalibrationPointForm(forms.ModelForm):
     def has_changed(self):
-        # A new row with no reference value and no reading is an unused row, even if
-        # "what was checked" and the unit were pre-filled for convenience.
-        if not self.instance.pk:
-            ref = (self.data.get(self.add_prefix("reference_value")) or "").strip()
-            got = (self.data.get(self.add_prefix("measured_value")) or "").strip()
-            if self.is_bound and not ref and not got:
+        # A new row is used when it has a reference value, a reading or a tolerance.
+        # A row with only "what was checked" and the unit (pre-filled for convenience)
+        # is an unused spare row. Rows from a suggested plan carry a tolerance, so they
+        # are kept even before the technician has entered the readings.
+        if not self.instance.pk and self.is_bound:
+            vals = [(self.data.get(self.add_prefix(k)) or "").strip()
+                    for k in ("reference_value", "measured_value", "tolerance")]
+            if self.data.get(self.add_prefix("DELETE")):
                 return False
+            return any(vals)
         return super().has_changed()
 
 

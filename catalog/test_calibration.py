@@ -45,6 +45,9 @@ class CalibrationCertificateTests(Base):
         self.assertFalse(rec.is_issued)
         self.assertTrue(rec.outcome)
         self.inst.refresh_from_db()
+        self.assertEqual(self.inst.calibration_state, "none", "a draft does not count until it is issued")
+        self.client.post(reverse("catalog:calibration_issue", args=[rec.pk]))
+        self.inst.refresh_from_db()
         self.assertEqual(self.inst.calibration_state, "ok")
 
     def test_needs_at_least_one_point_and_reference(self):
@@ -52,10 +55,12 @@ class CalibrationCertificateTests(Base):
         resp, rec = self.create(**blank)
         self.assertIsNone(rec)
         self.assertContains(resp, "at least one check point")
+        # The reference standard may be added later, but the certificate can't be issued without it.
         resp, rec = self.create(reference_standard="")
-        self.assertIsNone(rec)
-        half = self.create(**{"pt-0-measured_value": ""})[0]
-        self.assertContains(half, "This field is required")
+        self.assertIsNotNone(rec)
+        self.client.post(reverse("catalog:calibration_issue", args=[rec.pk]))
+        rec.refresh_from_db()
+        self.assertFalse(rec.is_issued)
 
     def test_issue_numbers_and_locks_the_certificate(self):
         _, rec = self.create()
@@ -133,3 +138,77 @@ class CalibrationCertificateTests(Base):
         rec = CalibrationRecord.objects.get(instrument=self.inst)
         self.assertRedirects(resp, reverse("catalog:calibration_detail", args=[rec.pk]))
         self.assertEqual(rec.points.count(), 2)
+
+
+@override_settings(GEOIP_LOOKUP=False)
+class CalibrationDraftWithoutReadingsTests(Base):
+    """Drafts prepared from the suggested plan, before the technician has measured anything."""
+
+    def setUp(self):
+        super().setUp()
+        self.inst = Instrument.objects.create(name="AWD-02 Flash Point Tester", instrument_type="Flash point", lab=self.lab)
+        self.as_user(self.mgr)
+
+    def test_new_form_prefills_plan(self):
+        r = self.client.get(reverse("catalog:calibration_new", args=[self.inst.pk]))
+        self.assertContains(r, "Temperature at 70")
+        self.assertContains(r, "ASTM D93")
+
+    def _post_plan(self):
+        from catalog.calibration_plans import PLANS
+        data = {"performed_at": "2026-12-17", "next_due_date": "2027-12-17",
+                "procedure": PLANS["flash point"]["procedure"], "reference_standard": "",
+                "pt-TOTAL_FORMS": "5", "pt-INITIAL_FORMS": "0", "pt-MIN_NUM_FORMS": "0", "pt-MAX_NUM_FORMS": "1000"}
+        for i, (q, u, t) in enumerate(PLANS["flash point"]["points"]):
+            data.update({f"pt-{i}-quantity": q, f"pt-{i}-unit": u, f"pt-{i}-tolerance": str(t),
+                         f"pt-{i}-reference_value": "", f"pt-{i}-measured_value": ""})
+        for i in (3, 4):
+            data.update({f"pt-{i}-quantity": "Flash point", f"pt-{i}-unit": "", f"pt-{i}-tolerance": "",
+                         f"pt-{i}-reference_value": "", f"pt-{i}-measured_value": ""})
+        return self.client.post(reverse("catalog:calibration_new", args=[self.inst.pk]), data)
+
+    def test_draft_saves_without_readings_and_cannot_be_issued(self):
+        from catalog.models import CalibrationRecord
+        r = self._post_plan()
+        rec = CalibrationRecord.objects.get(instrument=self.inst)
+        self.assertRedirects(r, reverse("catalog:calibration_detail", args=[rec.pk]))
+        self.assertEqual(rec.points.count(), 3)
+        self.assertEqual(rec.awaiting_readings, 3)
+        self.assertIsNone(rec.outcome)
+        self.assertIsNone(rec.performed_by, "nobody has calibrated it yet")
+        self.inst.refresh_from_db()
+        self.assertIsNone(self.inst.last_calibrated_at, "a draft must not count as a calibration")
+        page = self.client.get(reverse("catalog:calibration_detail", args=[rec.pk]))
+        self.assertContains(page, "waiting for readings")
+        pdf = self.client.get(reverse("catalog:calibration_pdf", args=[rec.pk]))
+        self.assertEqual(pdf.status_code, 200)
+        self.client.post(reverse("catalog:calibration_issue", args=[rec.pk]))
+        rec.refresh_from_db()
+        self.assertFalse(rec.is_issued)
+
+    def test_readings_entered_then_issued_counts_as_calibrated(self):
+        from catalog.models import CalibrationRecord
+        self._post_plan()
+        rec = CalibrationRecord.objects.get(instrument=self.inst)
+        pts = list(rec.points.all())
+        data = {"performed_at": "2026-12-17", "next_due_date": "2027-12-17", "procedure": rec.procedure,
+                "reference_standard": "Reference thermometer RT-01, cert. 123",
+                "pt-TOTAL_FORMS": "5", "pt-INITIAL_FORMS": "3", "pt-MIN_NUM_FORMS": "0", "pt-MAX_NUM_FORMS": "1000"}
+        for i, (p, ref, got) in enumerate(zip(pts, ("40.0", "70.0", "100.0"), ("40.2", "69.9", "100.3"))):
+            data.update({f"pt-{i}-id": str(p.pk), f"pt-{i}-record": str(rec.pk), f"pt-{i}-quantity": p.quantity,
+                         f"pt-{i}-unit": p.unit, f"pt-{i}-tolerance": str(p.tolerance),
+                         f"pt-{i}-reference_value": ref, f"pt-{i}-measured_value": got})
+        for i in (3, 4):
+            data.update({f"pt-{i}-quantity": "", f"pt-{i}-unit": "", f"pt-{i}-tolerance": "",
+                         f"pt-{i}-reference_value": "", f"pt-{i}-measured_value": ""})
+        self.client.post(reverse("catalog:calibration_edit", args=[rec.pk]), data)
+        rec.refresh_from_db()
+        self.assertEqual(rec.awaiting_readings, 0)
+        self.assertTrue(rec.outcome)
+        self.assertEqual(rec.performed_by, self.mgr)
+        self.client.post(reverse("catalog:calibration_issue", args=[rec.pk]))
+        rec.refresh_from_db()
+        self.assertTrue(rec.is_issued)
+        self.inst.refresh_from_db()
+        self.assertEqual(str(self.inst.last_calibrated_at), "2026-12-17")
+        self.assertEqual(str(self.inst.calibration_due_date), "2027-12-17")

@@ -4,7 +4,7 @@
 <div class="page-header">
   <div>
     <h1>{% if record.is_issued %}<span class="mono">{{ record.certificate_number }}</span>{% else %}Calibration (draft){% endif %}
-      {% if record.outcome == True %}<span class="tag tag-ok">Pass</span>{% elif record.outcome == False %}<span class="tag tag-bad">Fail</span>{% endif %}</h1>
+      {% if record.awaiting_readings %}<span class="tag tag-warn">Awaiting readings</span>{% elif record.outcome == True %}<span class="tag tag-ok">Pass</span>{% elif record.outcome == False %}<span class="tag tag-bad">Fail</span>{% endif %}</h1>
     <p class="subtitle"><a href="{% url 'catalog:instrument_detail' instrument.pk %}">{{ instrument.name }}</a> &middot; calibrated {{ record.performed_at|date:"j M Y" }}{% if record.next_due_date %} &middot; next due {{ record.next_due_date|date:"j M Y" }}{% endif %}</p>
   </div>
   <div class="page-actions">
@@ -22,6 +22,9 @@
   </div>
 </div>
 
+{% if not record.is_issued and record.awaiting_readings %}
+<div class="notice notice-amber" role="status"><strong>{{ record.awaiting_readings }} check point{{ record.awaiting_readings|pluralize }} waiting for readings.</strong> Carry out the check, then click <b>Edit</b> and type the reference value and what {{ instrument.name }} read for each point. Set the date to the day the check was done. The certificate can be issued once every reading is in.</div>
+{% endif %}
 {% if record.outcome == False %}
 <div class="notice notice-red" role="alert"><strong>{{ failed }} point{{ failed|pluralize }} outside tolerance.</strong> Don't use {{ instrument.name }} for tests until it has been adjusted or repaired and calibrated again. Mark it out of service in data administration and log a problem.</div>
 {% endif %}
@@ -37,7 +40,7 @@
       {% if record.ambient_humidity is not None %}<tr><th scope="row">Humidity</th><td>{{ record.ambient_humidity }} %</td></tr>{% endif %}
       {% if record.uncertainty_note %}<tr><th scope="row">Uncertainty</th><td>{{ record.uncertainty_note }}</td></tr>{% endif %}
       {% if record.certificate_reference %}<tr><th scope="row">Outside certificate no.</th><td class="mono">{{ record.certificate_reference }}</td></tr>{% endif %}
-      <tr><th scope="row">Recorded by</th><td>{{ record.performed_by.get_full_name|default:record.performed_by.get_username|default:"—" }}</td></tr>
+      <tr><th scope="row">Calibrated by</th><td>{% if record.performed_by %}{{ record.performed_by.get_full_name|default:record.performed_by.get_username }}{% else %}<span class="muted">Set when the readings are entered</span>{% endif %}</td></tr>
       {% if record.is_issued %}<tr><th scope="row">Issued</th><td>{{ record.issued_at|date:"j M Y, H:i" }} by {{ record.issued_by.get_full_name|default:record.issued_by.get_username|default:"—" }}</td></tr>{% endif %}
       {% if record.notes %}<tr><th scope="row">Remarks</th><td>{{ record.notes|linebreaksbr }}</td></tr>{% endif %}
     </table>
@@ -50,11 +53,11 @@
       {% for p in points %}
       <tr>
         <td>{{ p.quantity }}{% if p.unit %} <span class="muted small">{{ p.unit }}</span>{% endif %}</td>
-        <td class="text-right mono">{{ p.ref_display }}</td>
-        <td class="text-right mono">{{ p.measured_display }}</td>
-        <td class="text-right mono">{{ p.error_display }}</td>
+        <td class="text-right mono">{{ p.ref_display|default:"&mdash;" }}</td>
+        <td class="text-right mono">{{ p.measured_display|default:"&mdash;" }}</td>
+        <td class="text-right mono">{{ p.error_display|default:"&mdash;" }}</td>
         <td class="text-right mono">{% if p.tolerance is not None %}&plusmn;{{ p.tol_display }}{% else %}&mdash;{% endif %}</td>
-        <td>{% if p.passed == True %}<span class="tag tag-ok">Pass</span>{% elif p.passed == False %}<span class="tag tag-bad">Fail</span>{% else %}<span class="tag tag-plain">Recorded</span>{% endif %}</td>
+        <td>{% if p.passed == True %}<span class="tag tag-ok">Pass</span>{% elif p.passed == False %}<span class="tag tag-bad">Fail</span>{% elif not p.complete %}<span class="tag tag-warn">Awaiting reading</span>{% else %}<span class="tag tag-plain">Recorded</span>{% endif %}</td>
       </tr>
       {% endfor %}
     </table>
