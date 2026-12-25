@@ -12,7 +12,7 @@ class LabForm(forms.ModelForm):
     class Meta:
         model = Lab
         fields = ["name", "code", "location", "country", "contact_email", "max_logins", "devices_per_login",
-                  "auto_approve_first_device", "location_lock", "licence_expires", "is_active", "notes"]
+                  "auto_approve_first_device", "location_lock", "calibration_addon", "licence_expires", "is_active", "notes"]
         widgets = {"licence_expires": forms.DateInput(attrs={"type": "date"}), "notes": forms.Textarea(attrs={"rows": 2})}
         labels = {"max_logins": "Licensed logins", "devices_per_login": "PCs per login", "is_active": "Licence active"}
 

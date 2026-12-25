@@ -36,6 +36,11 @@ class Lab(models.Model):
         "Licensed location check", max_length=10, choices=LOCK_CHOICES, default=LOCK_AREA,
         help_text="Staff sign-ins from anywhere else are refused. The first sign-in registers the lab's location.",
     )
+    calibration_addon = models.BooleanField(
+        "Calibration certificates add-on", default=False,
+        help_text="Paid add-on. Lets this lab's staff record in-house calibrations and enter readings. "
+                  "Certificates are always issued by a Dynamic APAC administrator.",
+    )
     is_active = models.BooleanField(default=True, help_text="Untick to suspend the lab (staff can't sign in)")
     licence_expires = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True)

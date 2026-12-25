@@ -15,8 +15,8 @@
       <form method="post" action="{% url 'catalog:calibration_issue' record.pk %}" onsubmit="return confirm('Issue calibration certificate for {{ instrument.name }}? It gets a permanent number and can no longer be changed.');">
         {% csrf_token %}<button type="submit" class="btn">Issue certificate</button>
       </form>
-      <a href="{% url 'catalog:calibration_edit' record.pk %}" class="btn secondary">Edit</a>
       {% endif %}
+      {% if can_edit %}<a href="{% url 'catalog:calibration_edit' record.pk %}" class="btn {% if can_issue %}secondary{% endif %}">Edit</a>{% endif %}
       <a href="{% url 'catalog:calibration_pdf' record.pk %}" class="btn secondary" target="_blank" rel="noopener">Preview draft (PDF)</a>
     {% endif %}
   </div>
@@ -24,6 +24,9 @@
 
 {% if not record.is_issued and record.awaiting_readings %}
 <div class="notice notice-amber" role="status"><strong>{{ record.awaiting_readings }} check point{{ record.awaiting_readings|pluralize }} waiting for readings.</strong> Carry out the check, then click <b>Edit</b> and type the reference value and what {{ instrument.name }} read for each point. Set the date to the day the check was done. The certificate can be issued once every reading is in.</div>
+{% endif %}
+{% if not record.is_issued and record.kind == "IN_HOUSE" and not record.awaiting_readings and not can_issue %}
+<div class="notice notice-green" role="status"><strong>Ready to issue.</strong> All readings are in. An administrator issues the certificate.</div>
 {% endif %}
 {% if record.outcome == False %}
 <div class="notice notice-red" role="alert"><strong>{{ failed }} point{{ failed|pluralize }} outside tolerance.</strong> Don't use {{ instrument.name }} for tests until it has been adjusted or repaired and calibrated again. Mark it out of service in data administration and log a problem.</div>

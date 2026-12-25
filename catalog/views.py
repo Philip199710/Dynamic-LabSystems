@@ -75,6 +75,9 @@ def instrument_detail(request, pk):
             "instrument": instrument,
             "records": records,
             "form": form,
+            "calibration_addon": calibration_allowed(request.user, instrument.lab),
+            "can_record_inhouse": calibration_allowed(request.user, instrument.lab)
+            and (request.user.has_perm("catalog.add_calibrationrecord") or _is_admin(request.user)),
             "results_using": results_using,
             "results_count": instrument.test_results.count(),
             "mform": mform,
@@ -107,6 +110,33 @@ def _point_rows(record):
     return rows
 
 
+def _is_admin(user):
+    from accounts.roles import is_dynamic_admin
+
+    return is_dynamic_admin(user)
+
+
+def calibration_allowed(user, lab):
+    """In-house calibration is a paid add-on per lab. Dynamic APAC administrators can
+    always use it; a lab's own staff only when the lab has the add-on."""
+    if _is_admin(user):
+        return True
+    return bool(lab and lab.calibration_addon)
+
+
+ADDON_MESSAGE = ("In-house calibration certificates are an add-on that isn't included in your lab's licence. "
+                 "Contact Dynamic APAC to add it.")
+
+
+def _addon_refused(request, instrument, record=None):
+    if record is not None and record.kind != "IN_HOUSE":
+        return None  # an outside company's calibration is part of the basic licence
+    if calibration_allowed(request.user, instrument.lab):
+        return None
+    messages.info(request, ADDON_MESSAGE)
+    return redirect("catalog:instrument_detail", pk=instrument.pk)
+
+
 def _calibration_or_404(request, pk):
     from .models import CalibrationRecord
 
@@ -133,7 +163,10 @@ def calibration_new(request, pk):
     from .models import CalibrationRecord
 
     instrument = get_object_or_404(scoped(Instrument.objects, request), pk=pk)
-    if not request.user.has_perm("catalog.add_calibrationrecord"):
+    refused = _addon_refused(request, instrument)
+    if refused:
+        return refused
+    if not request.user.has_perm("catalog.add_calibrationrecord") and not _is_admin(request.user):
         messages.error(request, "Recording a calibration requires Lab Manager or QA access.")
         return redirect("catalog:instrument_detail", pk=pk)
     from .calibration_plans import plan_for
@@ -163,8 +196,10 @@ def calibration_new(request, pk):
                 if record.awaiting_readings:
                     messages.success(request, "Calibration saved as a draft. Enter the readings for each point "
                                               "(Edit), then issue the certificate.")
-                else:
+                elif _is_admin(request.user):
                     messages.success(request, "Calibration saved as a draft. Check it, then issue the certificate.")
+                else:
+                    messages.success(request, "Calibration saved as a draft. A Dynamic APAC administrator will issue the certificate.")
                 return redirect("catalog:calibration_detail", pk=record.pk)
     else:
         today = timezone.localdate()
@@ -185,7 +220,10 @@ def calibration_edit(request, pk):
     from .forms import InHouseCalibrationForm, calibration_point_formset
 
     record = _calibration_or_404(request, pk)
-    if record.is_issued or not request.user.has_perm("catalog.add_calibrationrecord"):
+    refused = _addon_refused(request, record.instrument, record)
+    if refused:
+        return refused
+    if record.is_issued or not (request.user.has_perm("catalog.add_calibrationrecord") or _is_admin(request.user)):
         messages.error(request, "An issued calibration certificate can't be changed.")
         return redirect("catalog:calibration_detail", pk=pk)
     Points = calibration_point_formset(extra=2)
@@ -217,18 +255,30 @@ def calibration_edit(request, pk):
 @login_required
 def calibration_detail(request, pk):
     record = _calibration_or_404(request, pk)
+    refused = _addon_refused(request, record.instrument, record)
+    if refused:
+        return refused
     rows = _point_rows(record)
     return render(request, "catalog/calibration_detail.html", {
         "record": record, "instrument": record.instrument, "points": rows,
         "failed": sum(1 for p in rows if p.passed is False),
-        "can_issue": request.user.has_perm("catalog.add_calibrationrecord"),
+        "can_edit": request.user.has_perm("catalog.add_calibrationrecord") or _is_admin(request.user),
+        "can_issue": _is_admin(request.user),
     })
 
 
 @login_required
 def calibration_issue(request, pk):
+    from accounts.roles import is_dynamic_admin
+
     record = _calibration_or_404(request, pk)
-    if request.method != "POST" or not request.user.has_perm("catalog.add_calibrationrecord"):
+    refused = _addon_refused(request, record.instrument, record)
+    if refused:
+        return refused
+    if request.method != "POST":
+        return redirect("catalog:calibration_detail", pk=pk)
+    if not is_dynamic_admin(request.user):
+        messages.error(request, "Only an administrator can issue a calibration certificate.")
         return redirect("catalog:calibration_detail", pk=pk)
     if record.is_issued:
         messages.info(request, f"Certificate {record.certificate_number} was already issued.")
@@ -259,6 +309,9 @@ def calibration_pdf(request, pk):
     from reports.views import letterhead_context, render_pdf
 
     record = _calibration_or_404(request, pk)
+    refused = _addon_refused(request, record.instrument, record)
+    if refused:
+        return refused
     instrument = record.instrument
     rows = _point_rows(record)
     who = lambda u: (u.get_full_name() or u.get_username()) if u else ""

@@ -8,6 +8,24 @@ from catalog.models import CalibrationPoint, CalibrationRecord, Instrument
 from quality.tests import Base
 
 
+class AdminIssueMixin:
+    """Lab staff prepare calibrations; only a Dynamic APAC administrator issues certificates."""
+
+    def setup_addon(self):
+        from django.contrib.auth import get_user_model
+        self.lab.calibration_addon = True
+        self.lab.save()
+        self.admin = get_user_model().objects.create_superuser("dynadmin", "a@example.com", "x-Admin-2026-pw!")
+
+    def issue(self, rec, as_user=None):
+        self.client.logout()
+        self.client.force_login(self.admin)
+        resp = self.client.post(reverse("catalog:calibration_issue", args=[rec.pk]))
+        self.client.logout()
+        self.as_user(as_user or self.mgr)
+        return resp
+
+
 def post_data(**kw):
     today = timezone.localdate()
     data = {
@@ -26,9 +44,10 @@ def post_data(**kw):
 
 
 @override_settings(GEOIP_LOOKUP=False)
-class CalibrationCertificateTests(Base):
+class CalibrationCertificateTests(AdminIssueMixin, Base):
     def setUp(self):
         super().setUp()
+        self.setup_addon()
         self.inst = Instrument.objects.create(name="AWD-18A Density Tester", lab=self.lab, serial_number="SN-778",
                                               instrument_type="Density")
         self.as_user(self.mgr)
@@ -46,7 +65,7 @@ class CalibrationCertificateTests(Base):
         self.assertTrue(rec.outcome)
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.calibration_state, "none", "a draft does not count until it is issued")
-        self.client.post(reverse("catalog:calibration_issue", args=[rec.pk]))
+        self.issue(rec)
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.calibration_state, "ok")
 
@@ -58,22 +77,22 @@ class CalibrationCertificateTests(Base):
         # The reference standard may be added later, but the certificate can't be issued without it.
         resp, rec = self.create(reference_standard="")
         self.assertIsNotNone(rec)
-        self.client.post(reverse("catalog:calibration_issue", args=[rec.pk]))
+        self.issue(rec)
         rec.refresh_from_db()
         self.assertFalse(rec.is_issued)
 
     def test_issue_numbers_and_locks_the_certificate(self):
         _, rec = self.create()
-        self.client.post(reverse("catalog:calibration_issue", args=[rec.pk]))
+        self.issue(rec)
         rec.refresh_from_db()
         year = timezone.localdate().year
         self.assertEqual(rec.certificate_number, f"CAL-{year}-0001")
-        self.assertEqual(rec.issued_by, self.mgr)
+        self.assertEqual(rec.issued_by, self.admin)
         edit = self.client.get(reverse("catalog:calibration_edit", args=[rec.pk]))
         self.assertRedirects(edit, reverse("catalog:calibration_detail", args=[rec.pk]), fetch_redirect_response=False)
         _, rec2 = self.create()
         rec2 = CalibrationRecord.objects.exclude(pk=rec.pk).get(instrument=self.inst)
-        self.client.post(reverse("catalog:calibration_issue", args=[rec2.pk]))
+        self.issue(rec2)
         rec2.refresh_from_db()
         self.assertEqual(rec2.certificate_number, f"CAL-{year}-0002")
 
@@ -88,7 +107,7 @@ class CalibrationCertificateTests(Base):
         draft = self.client.get(reverse("catalog:calibration_pdf", args=[rec.pk]))
         self.assertEqual(draft["Content-Type"], "application/pdf")
         self.assertTrue(draft.content.startswith(b"%PDF"))
-        self.client.post(reverse("catalog:calibration_issue", args=[rec.pk]))
+        self.issue(rec)
         rec.refresh_from_db()
         issued = self.client.get(reverse("catalog:calibration_pdf", args=[rec.pk]))
         self.assertIn(rec.certificate_number, issued["Content-Disposition"])
@@ -141,11 +160,12 @@ class CalibrationCertificateTests(Base):
 
 
 @override_settings(GEOIP_LOOKUP=False)
-class CalibrationDraftWithoutReadingsTests(Base):
+class CalibrationDraftWithoutReadingsTests(AdminIssueMixin, Base):
     """Drafts prepared from the suggested plan, before the technician has measured anything."""
 
     def setUp(self):
         super().setUp()
+        self.setup_addon()
         self.inst = Instrument.objects.create(name="AWD-02 Flash Point Tester", instrument_type="Flash point", lab=self.lab)
         self.as_user(self.mgr)
 
@@ -182,7 +202,7 @@ class CalibrationDraftWithoutReadingsTests(Base):
         self.assertContains(page, "waiting for readings")
         pdf = self.client.get(reverse("catalog:calibration_pdf", args=[rec.pk]))
         self.assertEqual(pdf.status_code, 200)
-        self.client.post(reverse("catalog:calibration_issue", args=[rec.pk]))
+        self.issue(rec)
         rec.refresh_from_db()
         self.assertFalse(rec.is_issued)
 
@@ -206,9 +226,52 @@ class CalibrationDraftWithoutReadingsTests(Base):
         self.assertEqual(rec.awaiting_readings, 0)
         self.assertTrue(rec.outcome)
         self.assertEqual(rec.performed_by, self.mgr)
-        self.client.post(reverse("catalog:calibration_issue", args=[rec.pk]))
+        self.issue(rec)
         rec.refresh_from_db()
         self.assertTrue(rec.is_issued)
         self.inst.refresh_from_db()
         self.assertEqual(str(self.inst.last_calibrated_at), "2026-12-17")
         self.assertEqual(str(self.inst.calibration_due_date), "2027-12-17")
+
+
+@override_settings(GEOIP_LOOKUP=False)
+class CalibrationAddonAndIssuerTests(AdminIssueMixin, Base):
+    def setUp(self):
+        super().setUp()
+        self.setup_addon()
+        self.inst = Instrument.objects.create(name="AWD-18A Density Tester", lab=self.lab, serial_number="SN-9",
+                                              instrument_type="Density")
+        self.as_user(self.mgr)
+
+    def test_lab_manager_cannot_issue(self):
+        self.client.post(reverse("catalog:calibration_new", args=[self.inst.pk]), post_data())
+        rec = CalibrationRecord.objects.get(instrument=self.inst)
+        page = self.client.get(reverse("catalog:calibration_detail", args=[rec.pk]))
+        self.assertNotContains(page, ">Issue certificate<")
+        self.assertContains(page, "An administrator issues the certificate")
+        self.client.post(reverse("catalog:calibration_issue", args=[rec.pk]))
+        rec.refresh_from_db()
+        self.assertFalse(rec.is_issued)
+        self.issue(rec)
+        rec.refresh_from_db()
+        self.assertTrue(rec.is_issued)
+
+    def test_lab_without_addon_has_no_inhouse_calibration(self):
+        self.lab.calibration_addon = False
+        self.lab.save()
+        page = self.client.get(reverse("catalog:instrument_detail", args=[self.inst.pk]))
+        self.assertNotContains(page, "Calibrate in-house")
+        self.assertContains(page, "are an add-on")
+        self.assertContains(page, "Calibrated by an outside company?")
+        r = self.client.get(reverse("catalog:calibration_new", args=[self.inst.pk]))
+        self.assertRedirects(r, reverse("catalog:instrument_detail", args=[self.inst.pk]))
+        self.client.post(reverse("catalog:calibration_new", args=[self.inst.pk]), post_data())
+        self.assertFalse(CalibrationRecord.objects.filter(instrument=self.inst).exists())
+
+    def test_admin_can_calibrate_for_a_lab_without_addon(self):
+        self.lab.calibration_addon = False
+        self.lab.save()
+        self.client.logout()
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("catalog:instrument_detail", args=[self.inst.pk]))
+        self.assertContains(page, "Calibrate in-house")

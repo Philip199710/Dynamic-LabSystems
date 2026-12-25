@@ -32,7 +32,7 @@
         <td class="nowrap">{{ r.next_due_date|date:"j M Y"|default:"—" }}</td>
         <td class="mono">{% if r.certificate_number %}{{ r.certificate_number }}{% elif r.kind == "IN_HOUSE" %}<span class="muted">draft</span>{% else %}{{ r.certificate_reference|default:"—" }}{% endif %}</td>
         <td>{% if r.kind == "IN_HOUSE" and not r.is_issued and r.awaiting_readings %}<span class="tag tag-warn">Awaiting readings</span>{% elif r.outcome == True %}<span class="tag tag-ok">Pass</span>{% elif r.outcome == False %}<span class="tag tag-bad">Fail</span>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
-        <td class="text-right"><a href="{% url 'catalog:calibration_detail' r.pk %}" class="btn small ghost">Open</a>{% if r.certificate_number %} <a href="{% url 'catalog:calibration_pdf' r.pk %}" class="btn small ghost" target="_blank" rel="noopener">PDF</a>{% endif %}</td>
+        <td class="text-right">{% if r.kind != "IN_HOUSE" or calibration_addon %}<a href="{% url 'catalog:calibration_detail' r.pk %}" class="btn small ghost">Open</a>{% if r.certificate_number %} <a href="{% url 'catalog:calibration_pdf' r.pk %}" class="btn small ghost" target="_blank" rel="noopener">PDF</a>{% endif %}{% endif %}</td>
       </tr>
       {% endfor %}
     </table>
@@ -43,11 +43,17 @@
 
   <div class="card">
     <div class="section-title">Record a calibration</div>
-    {% if perms.catalog.add_calibrationrecord %}
+    {% if can_record_inhouse %}
     <div class="cal-choice">
-      <a href="{% url 'catalog:calibration_new' instrument.pk %}" class="btn">Calibrate in-house &amp; issue certificate</a>
-      <p class="help">For checks your lab does itself against reference standards. You enter the check points and the system issues a numbered calibration certificate.</p>
+      <a href="{% url 'catalog:calibration_new' instrument.pk %}" class="btn">Calibrate in-house</a>
+      <p class="help">For checks your lab does itself against reference standards. You enter the check points and readings; a Dynamic APAC administrator then issues the numbered calibration certificate.</p>
     </div>
+    {% elif not calibration_addon %}
+    <div class="cal-choice">
+      <p class="help"><strong>In-house calibration certificates</strong> are an add-on. Contact Dynamic APAC to add them to your lab's licence.</p>
+    </div>
+    {% endif %}
+    {% if perms.catalog.add_calibrationrecord %}
     <details class="more-options">
       <summary>Calibrated by an outside company?</summary>
       <div class="more-options-body">

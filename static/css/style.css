@@ -644,6 +644,7 @@ a.nv-kpi:hover { background: rgba(255,255,255,.12); border-color: rgba(159,195,2
 .notice { padding: .8rem 1rem; border-radius: 10px; margin-bottom: 1rem; font-size: .92rem; line-height: 1.5; }
 .notice-red { background: #fdecea; color: #7a1a14; border: 1px solid #f3c1bb; }
 .notice-amber { background: #fff6e0; color: #6b4300; border: 1px solid #f1d58a; }
+.notice-green { background: #e8f5ee; color: #14532d; border: 1px solid #b9e2c8; }
 .pass-text { color: #0f7a48; font-weight: 600; }
 .override-box { padding: .6rem .75rem; border-radius: 8px; background: #fff6e0; border: 1px solid #f1d58a; }
 .result-working { font-size: .78rem; line-height: 1.35; margin-top: .25rem; max-width: 34rem; }
