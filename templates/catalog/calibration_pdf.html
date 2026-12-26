@@ -62,7 +62,11 @@
       <td class="pg">Page <pdf:pagenumber> of <pdf:pagecount></td>
     </tr>
   </table>
-  <div class="ft-note">The results relate only to the instrument identified above, at the time and under the conditions of calibration. This certificate shall not be reproduced except in full without the written approval of the laboratory. Produced with Dynamic LabSystems, a system of {{ company.name }}, {{ company.country }}.</div>
+  <table class="ft-brand"><tr>
+    <td class="txt">The results relate only to the instrument identified above, at the time and under the conditions of calibration. This certificate shall not be reproduced except in full without the written approval of the laboratory.</td>
+    <td class="mark"><img src="{{ dls_mark_uri }}" alt=""></td>
+    <td class="by">Produced with<br><b>Dynamic LabSystems</b><br>{{ company.name }}, {{ company.country }}</td>
+  </tr></table>
 </div>
 
 <table class="side"><tr>

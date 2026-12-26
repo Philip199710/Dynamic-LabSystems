@@ -100,6 +100,17 @@
         {% for field in user_form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}{{ field.errors }}</div>{% endfor %}
         <button class="btn" type="submit"{% if not lab.seats_left %} disabled{% endif %}>Create login</button>
       </form>
+      <details class="more-options">
+        <summary>Move an existing login into this lab</summary>
+        <div class="more-options-body">
+        <form method="post">{% csrf_token %}<input type="hidden" name="add_existing" value="1">
+          {{ existing_form.non_field_errors }}
+          {% for field in existing_form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}{{ field.errors }}</div>{% endfor %}
+          <button class="btn secondary" type="submit">Move into lab</button>
+          <p class="help">Also use this to change the role of a login that is already in this lab.</p>
+        </form>
+        </div>
+      </details>
     </div>
     <div class="card">
       <p class="section-title">Licence</p>

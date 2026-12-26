@@ -272,3 +272,52 @@ class ClientIpTests(TestCase):
     @override_settings(CLIENT_IP_HEADER="HTTP_TRUE_CLIENT_IP")
     def test_trusted_proxy_header_wins(self):
         self.assertEqual(self.ip(HTTP_TRUE_CLIENT_IP="41.79.12.5", HTTP_X_FORWARDED_FOR="8.8.8.8"), "41.79.12.5")
+
+
+@override_settings(GEOIP_LOOKUP=False)
+class MoveExistingLoginTests(TestCase):
+    """A customer login (or a role-less staff login) is put into a lab with a role."""
+
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        from accounts.models import Client as Customer, ClientProfile
+        self.lab = Lab.objects.create(name="Arop Lab", code="ARP-01", max_logins=3)
+        self.other = Lab.objects.create(name="Other Lab", code="OTH-01")
+        U = get_user_model()
+        self.admin = U.objects.create_superuser("dyn", "d@example.com", "x-Admin-2026-pw!")
+        self.cust = U.objects.create_user("dieng@example.com", email="dieng@example.com", password="x-Cust-2026-pw!")
+        firm = Customer.objects.create(name="Arop Jackjok", lab=self.lab)
+        ClientProfile.objects.create(user=self.cust, client=firm, is_approved=True)
+        self.mgr_group = Group.objects.get_or_create(name="Lab Manager")[0]
+        self.client.force_login(self.admin)
+
+    def move(self, login, role=None):
+        return self.client.post(reverse("labs:detail", args=[self.lab.pk]), {
+            "add_existing": "1", "ex-login": login, "ex-role": str((role or self.mgr_group).pk)})
+
+    def test_customer_becomes_lab_manager_keeping_password(self):
+        r = self.move("DIENG@example.com")
+        self.assertRedirects(r, reverse("labs:detail", args=[self.lab.pk]))
+        self.cust.refresh_from_db()
+        self.assertFalse(hasattr(self.cust, "client_profile"))
+        self.assertEqual(self.cust.lab_membership.lab, self.lab)
+        self.assertEqual([g.name for g in self.cust.groups.all()], ["Lab Manager"])
+        self.assertTrue(self.cust.check_password("x-Cust-2026-pw!"))
+
+    def test_role_of_existing_member_is_changed_not_duplicated(self):
+        from django.contrib.auth.models import Group
+        staff = get_user_model().objects.create_user("AJTI")
+        LabMember.objects.create(user=staff, lab=self.lab)
+        self.move("ajti", Group.objects.get_or_create(name="Analyst")[0])
+        self.move("ajti")
+        self.assertEqual(LabMember.objects.filter(user=staff).count(), 1)
+        self.assertEqual([g.name for g in staff.groups.all()], ["Lab Manager"])
+
+    def test_refuses_admin_other_lab_and_unknown(self):
+        member = get_user_model().objects.create_user("elsewhere")
+        LabMember.objects.create(user=member, lab=self.other)
+        for login, text in (("dyn", "administrator"), ("elsewhere", "belongs to Other Lab"), ("nobody", "No login")):
+            r = self.move(login)
+            self.assertEqual(r.status_code, 200)
+            self.assertContains(r, text)
+        self.assertFalse(LabMember.objects.filter(user__username="dyn").exists())

@@ -12,7 +12,9 @@ from chat.models import Channel
 
 from .context import ADMIN_VIEW_LAB_KEY
 from . import location
-from .forms import LabForm, LabLocationForm, LabUserForm, NewLabForm
+from accounts.roles import DYNAMIC_ADMIN_GROUP
+
+from .forms import ExistingLoginForm, LabForm, LabLocationForm, LabUserForm, NewLabForm
 from .models import Device, Lab, LabLocation, LabMember, LoginEvent
 
 DEFAULT_CHANNELS = [
@@ -59,6 +61,7 @@ def lab_detail(request, pk):
     User = get_user_model()
     licence_form = LabForm(instance=lab, prefix="lic")
     user_form = LabUserForm(lab=lab, prefix="user")
+    existing_form = ExistingLoginForm(lab=lab, prefix="ex")
     location_form = LabLocationForm(prefix="loc")
     if request.method == "POST" and "add_location" in request.POST:
         location_form = LabLocationForm(request.POST, prefix="loc")
@@ -73,6 +76,26 @@ def lab_detail(request, pk):
         if licence_form.is_valid():
             licence_form.save()
             messages.success(request, "Licence updated.")
+            return redirect("labs:detail", pk=pk)
+    elif request.method == "POST" and "add_existing" in request.POST:
+        existing_form = ExistingLoginForm(request.POST, lab=lab, prefix="ex")
+        if existing_form.is_valid():
+            from django.contrib.auth.models import Group
+
+            from accounts.models import ClientProfile
+
+            user, role = existing_form.cleaned_data["login"], existing_form.cleaned_data["role"]
+            with transaction.atomic():
+                was_customer = ClientProfile.objects.filter(user=user).exists()
+                ClientProfile.objects.filter(user=user).delete()  # the login stops being a customer
+                LabMember.objects.get_or_create(user=user, defaults={"lab": lab})
+                user.groups.remove(*Group.objects.exclude(name=DYNAMIC_ADMIN_GROUP))
+                user.groups.add(role)
+                if not user.is_active:
+                    user.is_active = True
+                    user.save(update_fields=["is_active"])
+            note = " It was a customer login; it now signs in on the staff sign-in page." if was_customer else ""
+            messages.success(request, f"{user.get_username()} is now {role.name} in {lab.name}.{note}")
             return redirect("labs:detail", pk=pk)
     elif request.method == "POST" and "add_user" in request.POST:
         user_form = LabUserForm(request.POST, lab=lab, prefix="user")
@@ -107,7 +130,7 @@ def lab_detail(request, pk):
     events = LoginEvent.objects.filter(lab=lab).select_related("device")[:60]
     return render(request, "labs/lab_detail.html", {
         "lab": lab, "people": people, "events": events,
-        "licence_form": licence_form, "user_form": user_form,
+        "licence_form": licence_form, "user_form": user_form, "existing_form": existing_form,
         "locations": lab.locations.select_related("added_by"), "location_form": location_form,
     })
 

@@ -94,3 +94,39 @@ class LabLocationForm(forms.ModelForm):
         if not cleaned.get("network") and not (cleaned.get("asn") and cleaned.get("country")):
             raise forms.ValidationError("Give an IP range, or a country and internet provider number.")
         return cleaned
+
+
+class ExistingLoginForm(forms.Form):
+    """Put a login that already exists into this lab with a role.
+
+    Used for a customer login that becomes lab staff (same email and password), or to
+    give a role to a login that is already in the lab."""
+
+    login = forms.CharField(max_length=150, label="Username or email")
+    role = forms.ModelChoiceField(queryset=Group.objects.none(), empty_label=None)
+
+    def __init__(self, *args, lab=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.lab = lab
+        self.fields["role"].queryset = Group.objects.exclude(name=DYNAMIC_ADMIN_GROUP).order_by("name")
+        self.fields["login"].help_text = ("A customer login moved here becomes lab staff and stops being a customer. "
+                                          "It keeps its email and password.")
+
+    def clean_login(self):
+        from django.db.models import Q
+
+        text = self.cleaned_data["login"].strip()
+        users = list(get_user_model().objects.filter(Q(username__iexact=text) | Q(email__iexact=text))[:2])
+        if not users:
+            raise forms.ValidationError("No login with that username or email.")
+        if len(users) > 1:
+            raise forms.ValidationError("More than one login matches. Use the exact username.")
+        user = users[0]
+        if user.is_superuser or user.groups.filter(name=DYNAMIC_ADMIN_GROUP).exists():
+            raise forms.ValidationError("That is a Dynamic APAC administrator login; it can't be put in a lab.")
+        member = getattr(user, "lab_membership", None)
+        if member is not None and member.lab_id != self.lab.pk:
+            raise forms.ValidationError(f"That login belongs to {member.lab.name}.")
+        if member is None and self.lab.seats_left() <= 0:
+            raise forms.ValidationError(f"{self.lab.name} has used all {self.lab.max_logins} licensed logins.")
+        return user

@@ -133,6 +133,8 @@ def coa_context(sample):
         "company": getattr(settings, "COMPANY", {}),
         "logo_data_uri": (lab.logo_data_uri if lab and lab.logo_data else "")
         or _png_data_uri(settings.BASE_DIR / "static" / "img" / "lab-mark-256.png"),
+        # Small Dynamic LabSystems mark for the "Powered by" line in the footer.
+        "dls_mark_uri": _png_data_uri(settings.BASE_DIR / "static" / "img" / "lab-mark-256.png"),
     }
 
 
@@ -144,6 +146,8 @@ def letterhead_context(lab):
         "company": getattr(settings, "COMPANY", {}),
         "logo_data_uri": (lab.logo_data_uri if lab and lab.logo_data else "")
         or _png_data_uri(settings.BASE_DIR / "static" / "img" / "lab-mark-256.png"),
+        # Small Dynamic LabSystems mark for the "Powered by" line in the footer.
+        "dls_mark_uri": _png_data_uri(settings.BASE_DIR / "static" / "img" / "lab-mark-256.png"),
     }
 
 
