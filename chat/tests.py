@@ -73,3 +73,38 @@ class ChatTests(TestCase):
         with self.assertRaises(ProtectedError):
             self.general.delete()
         self.assertTrue(Message.objects.filter(pk=msg.pk).exists())
+
+
+class TeamChatSwitchTests(TestCase):
+    """A lab's Team chat can be switched off for its staff; Dynamic admins keep it."""
+
+    def setUp(self):
+        self.lab = default_lab()
+        self.staff = make_lab_user("ajti_t", password="x-Staff-2026-pw!")
+        login_lab_user(self.client, self.staff)
+
+    def test_switched_off_hides_link_and_refuses_pages(self):
+        self.lab.team_chat = False
+        self.lab.save()
+        page = self.client.get(reverse("dashboard:home"))
+        self.assertNotContains(page, "nav-chat-badge")
+        self.assertNotContains(page, "Team chat")
+        self.assertEqual(self.client.get(reverse("chat:home")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("chat:unread")).status_code, 403)
+
+    def test_on_by_default(self):
+        page = self.client.get(reverse("dashboard:home"))
+        self.assertContains(page, "nav-chat-badge")
+        self.assertIn(self.client.get(reverse("chat:home")).status_code, (200, 302))
+        self.assertEqual(self.client.get(reverse("chat:unread")).status_code, 200)
+
+    def test_admin_keeps_chat_when_lab_switched_off(self):
+        from accounts.roles import is_dynamic_admin
+        from chat.access import is_chat_user
+        self.lab.team_chat = False
+        self.lab.save()
+        admin = get_user_model().objects.create_superuser("dyn_t", "d@example.com", "x-Admin-2026-pw!")
+        self.assertTrue(is_dynamic_admin(admin))
+        self.assertTrue(is_chat_user(admin))
+        self.staff.refresh_from_db()
+        self.assertFalse(is_chat_user(get_user_model().objects.get(pk=self.staff.pk)))

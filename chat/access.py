@@ -5,8 +5,18 @@ from django.core.exceptions import PermissionDenied
 
 
 def is_chat_user(user):
-    """Lab staff and Dynamic admins — never client-portal accounts."""
-    return user.is_authenticated and user.is_active and not hasattr(user, "client_profile")
+    """Lab staff and Dynamic admins — never client-portal accounts, and not the
+    staff of a lab whose Team chat is switched off."""
+    if not (user.is_authenticated and user.is_active) or hasattr(user, "client_profile"):
+        return False
+    from accounts.roles import is_dynamic_admin
+
+    if is_dynamic_admin(user):
+        return True
+    member = getattr(user, "lab_membership", None)
+    if member is not None and not member.lab.team_chat:
+        return False
+    return True
 
 
 def chat_user_required(view):

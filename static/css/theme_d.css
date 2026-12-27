@@ -221,3 +221,13 @@ body.theme-d { display: grid; grid-template-columns: 252px minmax(0, 1fr); grid-
 .theme-d .card-head { margin: 0 -1.5rem 1.1rem; padding: 0 1.5rem .8rem; border-bottom: 1px solid var(--d-hair-2); }
 .theme-d .card-head .section-title { margin: 0; padding: 0; border-bottom: 0; }
 @media (max-width: 720px) { .theme-d .card-head { margin: 0 -1.1rem 1rem; padding: 0 1.1rem .75rem; } }
+
+/* Wide screens: the page fills the space next to the sidebar instead of stopping
+   at 1320px and leaving an empty band on the right. Very wide monitors are capped
+   and centred so lines stay readable. */
+.theme-d .container, .theme-d .container:has(.lx), .theme-d .container:has(.chat-shell),
+.theme-d .site-footer-inner, .theme-d .statusline-inner { max-width: none; }
+@media (min-width: 2240px) {
+  .theme-d .container, .theme-d .container:has(.lx), .theme-d .container:has(.chat-shell),
+  .theme-d .site-footer-inner, .theme-d .statusline-inner { max-width: 1920px; margin-left: auto; margin-right: auto; }
+}

@@ -41,6 +41,10 @@ class Lab(models.Model):
         help_text="Paid add-on. Lets this lab's staff record in-house calibrations and enter readings. "
                   "Certificates are always issued by a Dynamic APAC administrator.",
     )
+    team_chat = models.BooleanField(
+        "Team chat", default=True,
+        help_text="Untick to switch Team chat off for this lab's staff. Dynamic APAC administrators keep it.",
+    )
     is_active = models.BooleanField(default=True, help_text="Untick to suspend the lab (staff can't sign in)")
     licence_expires = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True)
