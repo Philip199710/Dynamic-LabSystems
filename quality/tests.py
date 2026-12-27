@@ -404,3 +404,28 @@ class CertificateVerificationTests(Base):
         ClientProfile.objects.create(user=buyer, client=LabClient.objects.create(name="Acme", lab=self.lab), is_approved=True)
         self.client.force_login(buyer)
         self.assertEqual(self.client.get(verify_path(self.cert)).status_code, 200)
+
+
+class RolesCreatedOnMigrateTests(TestCase):
+    """A new installation gets the lab roles with their core permissions (no demo data needed)."""
+
+    def test_roles_exist_with_core_permissions(self):
+        grant_role_permissions()
+        for name in ("Lab Manager", "QA", "Analyst", "Viewer"):
+            self.assertTrue(Group.objects.filter(name=name).exists(), name)
+        mgr = Group.objects.get(name="Lab Manager")
+        codes = set(mgr.permissions.values_list("codename", flat=True))
+        for code in ("add_certificate", "add_sample", "change_testresult", "add_calibrationrecord", "change_clientprofile"):
+            self.assertIn(code, codes)
+        analyst = set(Group.objects.get(name="Analyst").permissions.values_list("codename", flat=True))
+        self.assertIn("add_testresult", analyst)
+        self.assertNotIn("add_certificate", analyst)
+
+    def test_never_removes_hand_set_permissions(self):
+        from django.contrib.auth.models import Permission
+        grant_role_permissions()
+        viewer = Group.objects.get(name="Viewer")
+        extra = Permission.objects.get(codename="add_sample")
+        viewer.permissions.add(extra)
+        grant_role_permissions()
+        self.assertTrue(viewer.permissions.filter(pk=extra.pk).exists())
