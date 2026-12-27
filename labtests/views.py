@@ -125,7 +125,7 @@ def preview_result(request, pk):
         limit = sample_test.spec_limit
         verdict = limit.evaluate(reported) if limit is not None else None
         data.update(
-            ok=True, reported=method.format_value(reported), raw=form.raw_value,
+            ok=True, reported=method.format_value(reported), raw=form.raw_value, choice=method.is_choice,
             raw_display=f"{form.raw_value:.6g}",
             verdict={True: "pass", False: "fail", None: "none"}[verdict],
             spec=(limit.range_display() if limit is not None and limit.has_bounds else ""),

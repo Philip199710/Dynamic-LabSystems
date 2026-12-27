@@ -107,7 +107,7 @@
         if (d.spec) notes.push("Specification " + d.spec + " " + d.unit);
         if (d.readings > 1) notes.push("average of " + d.readings + " readings");
         if (d.corrected) notes.push("after ASTM correction");
-        if (d.raw_display !== d.reported) notes.push("calculated " + d.raw_display);
+        if (!d.choice && d.raw_display !== d.reported) notes.push("calculated " + d.raw_display);
         if (d.repeatability_exceeded) notes.push("replicates disagree more than r");
         q("note").textContent = notes.join(" \u00b7 ");
         var w = q("inst"); w.hidden = !d.instrument_warning; w.textContent = d.instrument_warning ? "Instrument check: " + d.instrument_warning : "";
@@ -116,7 +116,8 @@
   }
   form.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(run, 300); });
   form.addEventListener("change", function () { clearTimeout(timer); timer = setTimeout(run, 150); });
-  if (form.querySelector("[name=value]").value || form.querySelector("[name=replicate_values]").value) run();
+  var hasVal = function (n) { var el = form.querySelector("[name=" + n + "]"); return el && el.value; };
+  if (hasVal("value") || hasVal("replicate_values")) run();
 })();
 </script>
 {% endblock %}

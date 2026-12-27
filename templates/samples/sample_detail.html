@@ -132,6 +132,8 @@
           {% if t.result.pass_fail == True %}<span class="tag tag-ok">Conforms</span>
           {% elif t.result.pass_fail == False %}<span class="tag tag-bad">Out of spec</span>
           {% else %}<span class="tag tag-plain">Reported</span>{% endif %}
+          {% if t.result.recert_exceeded == True %}<div><span class="tag tag-bad">Differs from supplier certificate</span> <span class="small muted">supplier {{ t.result.supplier_value|floatformat:"-3" }} &middot; allowed &plusmn;{{ t.test_method.recert_tolerance|floatformat:"-3" }} {{ t.test_method.unit }}</span></div>
+          {% elif t.result.recert_exceeded == False %}<div><span class="tag tag-ok">Matches supplier certificate</span> <span class="small muted">supplier {{ t.result.supplier_value|floatformat:"-3" }}</span></div>{% endif %}
           {% if t.result.working %}<div class="result-working">{{ t.result.working }}</div>{% endif %}
           <div class="rt-signed">Entered by <b>{{ t.result.entered_by.get_full_name|default:t.result.entered_by.get_username|default:"unknown" }}</b> &middot; {{ t.result.entered_at|date:"j M Y, H:i" }}</div>
         {% else %}<span class="muted">&mdash;</span>{% endif %}

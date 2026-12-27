@@ -21,13 +21,20 @@ def assignable_methods(fuel_type, lab=None):
     instruments = Instrument.objects.filter(status=Instrument.STATUS_ACTIVE)
     if lab is not None:
         instruments = instruments.filter(lab=lab)
-    methods = TestMethod.objects.filter(active=True, instruments__in=instruments)
-    if not methods.exists():
+    from django.db.models import Q
+
+    methods = TestMethod.objects.filter(Q(instruments__in=instruments) | Q(needs_instrument=False), active=True)
+    if not methods.filter(instruments__in=instruments).exists():
         methods = TestMethod.objects.filter(active=True, spec_limits__fuel_type=fuel_type)
     # Products whose relevant tests are on file (e.g. brake fluid, oils) only
     # offer those — no distillation or freezing point on a lubricant.
     if fuel_type.code in NON_FUEL_PRODUCTS:
         methods = methods.filter(spec_limits__fuel_type=fuel_type)
+    # Tests the specification no longer uses for this product (kept only so old results keep their verdict).
+    from catalog.models import SpecLimit
+
+    retired = SpecLimit.objects.filter(fuel_type=fuel_type, retired=True).values("test_method_id")
+    methods = methods.exclude(id__in=retired)
     return methods.distinct().order_by("name")
 
 
@@ -82,7 +89,7 @@ class AssignTestForm(forms.ModelForm):
 class ResultEntryForm(forms.ModelForm):
     class Meta:
         model = TestResult
-        fields = ["value", "instrument", "replicate_values", "notes"]
+        fields = ["value", "instrument", "replicate_values", "supplier_value", "notes"]
         widgets = {"notes": forms.Textarea(attrs={"rows": 2})}
 
     def __init__(self, *args, sample_test=None, **kwargs):
@@ -155,6 +162,24 @@ class ResultEntryForm(forms.ModelForm):
     }
 
     def _setup_calculation_fields(self):
+        if not getattr(self._method, "recert_tolerance", None):
+            self.fields.pop("supplier_value", None)
+        else:
+            self.fields["supplier_value"].help_text = (
+                f"Optional. From the supplier's certificate of quality for this batch. The result is flagged if it "
+                f"differs by more than {self._method.recert_tolerance:g} {self._method.unit}.")
+        options = self._method.option_map() if hasattr(self._method, "option_map") else {}
+        if options:
+            # A test answered by choosing (e.g. appearance): a list instead of a number box.
+            for name in list(self.CALC_FIELDS) + ["replicate_values", "supplier_value", "record_anyway", "override_reason"]:
+                self.fields.pop(name, None)
+            self.fields["value"] = forms.TypedChoiceField(
+                label="Result", coerce=float, empty_value=None, required=True,
+                choices=[("", "— choose —")] + [(f"{num:g}", label) for num, label in sorted(options.items())],
+            )
+            if self.instance.pk and self.instance.value is not None and not self.is_bound:
+                self.initial["value"] = f"{self.instance.value:g}"
+            return
         calc = getattr(self._method, "calculation", "") or ""
         for name, calcs in self.CALC_FIELDS.items():
             if calc not in calcs:
@@ -190,7 +215,7 @@ class ResultEntryForm(forms.ModelForm):
             "Optional: two or more readings separated by commas. The result is then their average; "
             "leave the box above blank.")
         self.order_fields(["value", "pressure_kpa", "water_ug", "sample_g", "test_temperature_c", "hydrometer_base_c",
-                           "meniscus_correction", "replicate_values",
+                           "meniscus_correction", "replicate_values", "supplier_value",
                            "confirm_value", "record_anyway", "override_reason", "instrument", "notes"])
         raw = (self.instance.raw_inputs or {}) if self.instance.pk else {}
         if raw and not self.is_bound:

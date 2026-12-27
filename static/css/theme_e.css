@@ -58,7 +58,7 @@ body.theme-e {
 .theme-e .statusline { background: var(--d-ink); color: #c1c7cd; border-bottom: 0; }
 .theme-e .sl-item + .sl-item::before { background: #3e4449; }
 .theme-e .sl-ok { color: #fff; }
-.theme-e .sl-clock { color: #fff; }
+.theme-e .sl-clock, .theme-e .sl-zone b { color: #fff; }
 .theme-e .sl-user { color: #a2a9b0; }
 
 /* ---------- Title block ---------- */

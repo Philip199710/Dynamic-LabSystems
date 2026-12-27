@@ -73,7 +73,8 @@ class LabEquipmentTests(TestCase):
             inst = Instrument.objects.get(model_number=model)
             self.assertEqual(inst.status, Instrument.STATUS_ACTIVE)
             self.assertEqual(sorted(set(inst.test_methods.values_list("standard_reference", flat=True))), standards)
-        self.assertEqual(Instrument.objects.get(model_number="AWD-05C").test_methods.count(), 4)
+        # IBP, 10 %, T95, FBP, plus residue and loss read on the same run (migration 0025).
+        self.assertEqual(Instrument.objects.get(model_number="AWD-05C").test_methods.count(), 6)
 
 
 class AssignableMethodsTests(TestCase):
@@ -87,7 +88,9 @@ class AssignableMethodsTests(TestCase):
         form = AssignTestForm(sample=sample)
         codes = set(form.fields["test_method"].queryset.values_list("code", flat=True))
         self.assertEqual(codes, {"WATER-D6304", "SED-D473", "DENS-D1298", "FLASH-D93", "FREEZE-D2386", "COND-D2624",
-                                 "DIST-IBP-D86", "DIST10-D86", "DIST-D86", "DISTFBP-D86"})
+                                 "DIST-IBP-D86", "DIST10-D86", "DIST-D86", "DISTFBP-D86",
+                                 # added for jet fuel (migration 0025); appearance and microbial need no instrument
+                                 "DENS15-D1298", "DIST-RES-D86", "DIST-LOSS-D86", "APPEAR-D4176", "MICRO-D7978"})
 
     def test_spec_ranges_for_main_products(self):
         from catalog.models import SpecLimit
@@ -102,7 +105,9 @@ class AssignableMethodsTests(TestCase):
         self.assertEqual(lim("GAS95", "DENS-D1298"), (715.4, 770.7))  # converted to 20 °C
         self.assertEqual(lim("KERO", "FREEZE-D2386"), (None, -30.0))
         for fuel in ["JETA1", "DIESEL", "GAS95", "GAS91", "KERO"]:
-            self.assertEqual(SpecLimit.objects.filter(fuel_type__code=fuel, test_method__instruments__isnull=False).distinct().count(), 10)
+            # Jet A-1 also has density at 15 °C, distillation residue and loss (migration 0025).
+            expected = 13 if fuel == "JETA1" else 10
+            self.assertEqual(SpecLimit.objects.filter(fuel_type__code=fuel, test_method__instruments__isnull=False).distinct().count(), expected)
 
 
 class LubricantTests(TestCase):

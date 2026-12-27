@@ -24,7 +24,7 @@ class TestMethodAdmin(admin.ModelAdmin):
 
 @admin.register(SpecLimit)
 class SpecLimitAdmin(admin.ModelAdmin):
-    list_display = ("test_method", "fuel_type", "min_value", "max_value")
+    list_display = ("test_method", "fuel_type", "min_value", "max_value", "retired")
     list_filter = ("fuel_type", "test_method")
 
 

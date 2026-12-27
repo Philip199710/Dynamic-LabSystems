@@ -109,6 +109,10 @@ class TestResult(models.Model):
     entered_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     entered_at = models.DateTimeField(auto_now_add=True)
     notes = models.TextField(blank=True)
+    supplier_value = models.FloatField(
+        "Value on the supplier's certificate", null=True, blank=True,
+        help_text="From the certificate of quality that came with the batch. The result is checked against it.",
+    )
 
     class Meta:
         ordering = ["entered_at"]
@@ -130,7 +134,7 @@ class TestResult(models.Model):
         from catalog.astm import format_value, step_decimals
 
         d = self.raw_inputs or {}
-        if not d:
+        if not d or self.sample_test.test_method.is_choice:
             return ""
         unit = self.unit
         parts = []
@@ -161,6 +165,22 @@ class TestResult(models.Model):
         if d.get("plausibility_confirmed"):
             parts.append("outside the typo-check range, confirmed by the technician")
         return "; ".join(parts)
+
+    @property
+    def recert_difference(self):
+        """Result minus the supplier's certificate value, or None."""
+        if self.supplier_value is None or self.value is None:
+            return None
+        return self.value - self.supplier_value
+
+    @property
+    def recert_exceeded(self):
+        """True when the result differs from the supplier's certificate by more than allowed."""
+        tol = self.sample_test.test_method.recert_tolerance
+        diff = self.recert_difference
+        if tol is None or diff is None:
+            return None
+        return abs(diff) > abs(tol) + 1e-9
 
     @property
     def pass_fail(self):

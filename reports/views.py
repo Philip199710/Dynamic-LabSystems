@@ -72,7 +72,9 @@ def coa_context(sample):
         }
         if result:
             # Report the uncertainty to sensible precision and the result to match it.
-            if method.report_step:
+            if method.is_choice:
+                row["value_display"] = method.format_value(result.value)  # e.g. "Clear and bright"
+            elif method.report_step:
                 # The reported value, at the method's reporting precision (the
                 # same rounded figure the verdict was based on).
                 row["value_display"] = method.format_value(result.value)

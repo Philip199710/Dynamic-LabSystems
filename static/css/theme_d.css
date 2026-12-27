@@ -83,7 +83,7 @@ body.theme-d { display: grid; grid-template-columns: 252px minmax(0, 1fr); grid-
 .theme-d .sl-item + .sl-item::before { content: ""; width: 1px; height: .85rem; background: var(--d-rule); margin: 0 .85rem; }
 .theme-d .sl-ok { color: var(--d-ok); font-weight: 600; }
 .theme-d .sl-ok i { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .18); }
-.theme-d .sl-clock { color: var(--d-ink); font-weight: 600; }
+.theme-d .sl-clock, .theme-d .sl-zone b { color: var(--d-ink); font-weight: 600; }
 .theme-d .sl-user { margin-left: auto; color: var(--d-sub); }
 .theme-d .sl-user::before { display: none; }
 

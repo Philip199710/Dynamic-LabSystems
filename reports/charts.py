@@ -156,7 +156,7 @@ def build_trend_charts(rows):
     """
     for row in rows:
         result = row.get("result")
-        if result is None:
+        if result is None or row["test_method"].is_choice:  # no trend line for chosen answers
             row["chart"] = None
             continue
         sample = result.sample_test.sample

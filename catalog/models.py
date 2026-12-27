@@ -77,6 +77,20 @@ class TestMethod(models.Model):
         max_length=80, blank=True, default="k = 2, approx. 95% confidence",
         help_text="How U was stated, e.g. k = 2, approx. 95% confidence",
     )
+    result_options = models.TextField(
+        "Result choices", blank=True, default="",
+        help_text="For tests answered by choosing, not by a number. One choice per line as number = label, "
+                  "e.g. 1 = Clear and bright / 0 = Not clear and bright. The specification limits use the numbers.",
+    )
+    needs_instrument = models.BooleanField(
+        default=True,
+        help_text="Untick for visual checks and test kits: the test is then offered even with no instrument linked.",
+    )
+    recert_tolerance = models.FloatField(
+        "Recertification: allowed difference from the supplier's certificate", null=True, blank=True,
+        help_text="When set, the technician can enter the value on the supplier's certificate of quality and the "
+                  "result is flagged if it differs by more than this (EI/JIG 1530 recertification).",
+    )
 
     class Meta:
         ordering = ["name"]
@@ -88,7 +102,27 @@ class TestMethod(models.Model):
         from .astm import round_to_step
         return round_to_step(value, self.report_step)
 
+    def option_map(self):
+        """{number: label} for tests answered by choosing (see result_options)."""
+        out = {}
+        for line in (self.result_options or "").splitlines():
+            num, sep, label = line.partition("=")
+            if not sep:
+                continue
+            try:
+                out[float(num.strip())] = label.strip()
+            except ValueError:
+                continue
+        return out
+
+    @property
+    def is_choice(self):
+        return bool(self.option_map())
+
     def format_value(self, value):
+        options = self.option_map()
+        if options and value is not None:
+            return options.get(float(value), f"{value:g}")
         from .astm import format_value
         return format_value(value, self.report_step)
 
@@ -109,6 +143,10 @@ class SpecLimit(models.Model):
     fuel_type = models.ForeignKey(FuelType, on_delete=models.CASCADE, related_name="spec_limits")
     min_value = models.FloatField(null=True, blank=True, help_text="Leave blank if there is no minimum")
     max_value = models.FloatField(null=True, blank=True, help_text="Leave blank if there is no maximum")
+    retired = models.BooleanField(
+        "Not used for new samples", default=False,
+        help_text="The test is no longer offered for this product, but earlier results keep their verdict.",
+    )
 
     class Meta:
         unique_together = ("test_method", "fuel_type")
@@ -145,7 +183,7 @@ class SpecLimit(models.Model):
         one-sided limit shows the acceptable side as the band, scaled so the
         result and the limit both fit.
         """
-        if value is None or not self.has_bounds:
+        if value is None or not self.has_bounds or (self.test_method_id and self.test_method.is_choice):
             return None
         lo, hi = self.min_value, self.max_value
         if lo is not None and hi is not None:
@@ -175,6 +213,12 @@ class SpecLimit(models.Model):
         return self.min_value is not None or self.max_value is not None
 
     def range_display(self):
+        options = self.test_method.option_map() if self.test_method_id else {}
+        if options and self.has_bounds:
+            ok = [label for num, label in sorted(options.items())
+                  if (self.min_value is None or num >= self.min_value - 1e-9)
+                  and (self.max_value is None or num <= self.max_value + 1e-9)]
+            return " or ".join(ok) or "—"
         if self.min_value is not None and self.max_value is not None:
             return f"{self.min_value} – {self.max_value}"
         if self.min_value is not None:
