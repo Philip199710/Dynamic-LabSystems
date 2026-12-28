@@ -42,13 +42,19 @@
   .m-addr { font-size: 7.8px; color: #667085; margin-top: 2px; }
   .m-rule { height: 2px; background-color: #c42b22; margin-top: 8px; }
   .m-stmt { font-size: 9px; color: #344054; line-height: 1.45; margin-top: 9px; }
+  .m-acc { font-size: 7.8px; color: #1e2a44; font-weight: bold; margin-top: 3px; }
+  .p-qr { background-color: #ffffff; padding: 6px; text-align: center; margin-top: 14px; }
+  .p-qr img { width: 1.9cm; height: 1.9cm; }
+  .p-qr-t { font-size: 6.8px; color: #aab4c5; margin-top: 5px; line-height: 1.35; }
+  .p-qr-t b { color: #ffffff; }
+  .ft-doc { font-size: 6.8px; color: #98a2b3; letter-spacing: 0.4px; }
 </style>
 </head>
 <body>
 <div id="doc-header">
 <table class="rh">
   <tr>
-    <td><b>{{ lab_name }}</b> &middot; Calibration certificate</td>
+    <td><b>{{ lab_name }}</b> &middot; Calibration certificate &middot; <span class="ft-doc">{{ form_ref }}</span></td>
     <td class="r">{% if record.is_issued %}<b>{{ record.certificate_number }}</b>{% else %}<b style="color:#c42b22;">DRAFT</b>{% endif %} &middot; Page <pdf:pagenumber> of <pdf:pagecount></td>
   </tr>
 </table>
@@ -58,7 +64,7 @@
   <div class="ft-rule"></div>
   <table class="ft">
     <tr>
-      <td>{% if record.is_issued %}Certificate <b>{{ record.certificate_number }}</b> &middot; {% endif %}{{ instrument.name }} &middot; {{ lab_name }}</td>
+      <td>{% if record.is_issued %}Certificate <b>{{ record.certificate_number }}</b> &middot; {% endif %}{{ instrument.name }} &middot; {{ lab_name }} &nbsp;<span class="ft-doc">Form {{ form_ref }}</span></td>
       <td class="pg">Page <pdf:pagenumber> of <pdf:pagecount></td>
     </tr>
   </table>
@@ -83,66 +89,60 @@
   <div class="p-k">Serial no.</div><div class="p-v mono">{{ instrument.serial_number|default:"not recorded" }}</div>
   {% if instrument.model_number %}<div class="p-k">Model</div><div class="p-v">{{ instrument.model_number }}</div>{% endif %}
   {% if instrument.location %}<div class="p-k">Location</div><div class="p-v">{{ instrument.location }}</div>{% endif %}
+  {% if verify_qr %}<div class="p-qr"><img src="{{ verify_qr }}" alt=""></div>
+  <div class="p-qr-t"><b>Scan to verify</b> this certificate against the laboratory's own record.</div>{% endif %}
 </td>
 <td class="main">
   <div class="m-lab">{{ lab_name }}</div>
   <div class="m-addr">{% if lab.address %}{{ lab.address|linebreaksbr }}{% elif lab.location %}{{ lab.location }}{% if lab.country %}, {{ lab.country }}{% endif %}{% endif %}</div>
   <div class="m-addr">{% if lab.phone %}Tel {{ lab.phone }}{% endif %}{% if lab.phone and lab.contact_email %} &middot; {% endif %}{{ lab.contact_email }}</div>
+  {% if lab.accreditation %}<div class="m-acc">{{ lab.accreditation }}</div>{% endif %}
   <div class="m-rule"></div>
-  {% if record.awaiting_readings %}<div class="m-stmt"><b>Prepared for calibration.</b> The check points in section 3 are waiting for readings; this draft states no results.</div>{% else %}<div class="m-stmt">This is to certify that the instrument identified on this certificate was calibrated on <b>{{ record.performed_at|date:"j F Y" }}</b> against the reference standards listed in section 2{% if record.outcome == True %}, and was found <b>within tolerance at every point checked</b>{% elif record.outcome == False %}, and was found <b style="color:#c42b22;">outside tolerance</b>{% endif %}.</div>{% endif %}
-  <div class="sec">1 &nbsp;Calibration details</div>
+  <div class="sec">1 &nbsp;Calibrated for</div>
   <table class="kv">
-    {% if instrument.instrument_type %}<tr><td class="k">Instrument type</td><td>{{ instrument.instrument_type }}</td></tr>{% endif %}
-    {% if standards %}<tr><td class="k">Used for</td><td>{{ standards }}</td></tr>{% endif %}
-    {% if record.procedure %}<tr><td class="k">Procedure</td><td>{{ record.procedure }}</td></tr>{% endif %}
-    <tr><td class="k">Performed by</td><td>{{ performer|default:"&mdash;" }}</td></tr>
-    {% if record.ambient_temperature is not None or record.ambient_humidity is not None %}<tr><td class="k">Conditions</td><td>{% if record.ambient_temperature is not None %}{{ record.ambient_temperature }} &deg;C{% endif %}{% if record.ambient_temperature is not None and record.ambient_humidity is not None %}, {% endif %}{% if record.ambient_humidity is not None %}{{ record.ambient_humidity }} % RH{% endif %}</td></tr>{% endif %}{% if record.uncertainty_note %}<tr><td class="k">Uncertainty</td><td>{{ record.uncertainty_note }}</td></tr>{% endif %}
+    {% for m in methods %}<tr><td class="k mono" style="color:#1e2a44;font-weight:bold;">{{ m.standard_reference }}</td><td>{{ m.name }}</td></tr>
+    {% empty %}<tr><td class="k">&mdash;</td><td class="na">No test methods linked to this instrument.</td></tr>{% endfor %}
   </table>
-  <div class="sec">2 &nbsp;Reference standards and traceability</div>
+  <div class="sec">2 &nbsp;Reference standard</div>
   <div class="notes">{% if record.reference_standard %}{{ record.reference_standard|linebreaksbr }}{% else %}<span class="na">Not stated.</span>{% endif %}</div>
+  <table class="kv" style="margin-top:8px;">
+    <tr><td class="k">Calibrated by</td><td>{{ performer|default:"&mdash;" }}</td></tr>
+    <tr><td class="k">Issued by</td><td>{% if record.is_issued %}{{ issuer|default:"&mdash;" }}, {{ record.issued_at|date:"j M Y" }}{% else %}<b style="color:#c42b22;">Not issued</b>{% endif %}</td></tr>
+    <tr><td class="k">Adjusted</td><td>{% if record.adjusted == "YES" %}Yes: results shown after adjustment{% else %}No: results as found{% endif %}</td></tr>
+    {% if record.ambient_temperature is not None or record.ambient_humidity is not None %}<tr><td class="k">Conditions</td><td>{% if record.ambient_temperature is not None %}{{ record.ambient_temperature }} &deg;C{% endif %}{% if record.ambient_temperature is not None and record.ambient_humidity is not None %}, {% endif %}{% if record.ambient_humidity is not None %}{{ record.ambient_humidity }} % RH{% endif %}</td></tr>{% endif %}
+    {% if record.uncertainty_note %}<tr><td class="k">Uncertainty</td><td>{{ record.uncertainty_note }}</td></tr>{% endif %}
+    {% if interval_months %}<tr><td class="k">Interval</td><td>{{ interval_months }} months</td></tr>{% endif %}
+  </table>
+  <div class="sec">3 &nbsp;Checks</div>
+  
+  <table class="results points">
+    <tr><th style="width:8%;">No.</th><th>Checked</th><th style="width:16%;">Result</th></tr>
+    {% for p in points %}
+    <tr{% if forloop.counter|divisibleby:2 %} class="alt"{% endif %}>
+      <td class="mono">{{ forloop.counter }}</td>
+      <td><b>{{ p.quantity }}</b></td>
+      <td>{% if p.passed == True %}<span class="pass">Pass</span>{% elif p.passed == False %}<span class="fail">Fail</span>{% elif not p.complete %}<span class="na">Awaiting</span>{% else %}<span class="na">Recorded</span>{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="3" class="na">No checks recorded.</td></tr>
+    {% endfor %}
+  </table>
+  
+  <table class="verdict-box">
+    <tr><td class="{% if record.awaiting_readings %}verdict-na{% elif record.outcome == True %}verdict-ok{% elif record.outcome == False %}verdict-bad{% else %}verdict-na{% endif %}">
+      <b>{% if record.awaiting_readings %}Readings not yet entered: no pass or fail statement is made.{% elif record.outcome == True %}The instrument is within tolerance at every point checked and is fit for use.{% elif record.outcome == False %}The instrument is outside tolerance at {{ failed }} point{{ failed|pluralize }} checked and must not be used until it has been adjusted or repaired and calibrated again.{% else %}Results recorded without tolerances: no pass or fail statement is made.{% endif %}</b>
+    </td></tr>
+  </table>
+  <div class="sec">4 &nbsp;Notes</div>
+  <ol class="notes-list">
+    <li><b>Traceability:</b> the reference standards used are calibrated and traceable to national or international measurement standards (SI).</li>
+    <li><b>Decision rule:</b> a check passes when the measured error is within the stated tolerance (simple acceptance; the uncertainty of measurement is not taken into account).</li>
+    <li>The measured values for each check are kept in the laboratory's calibration record and are available on request.</li>
+    {% if record.notes %}<li><b>Remarks:</b> {{ record.notes|linebreaksbr }}</li>{% endif %}
+    {% if record.is_issued %}<li>Issued electronically{% if issuer %} by {{ issuer }}{% endif %} on {{ record.issued_at|date:"j F Y" }}; valid without a signature. Its authenticity can be checked with the QR code.</li>
+    {% else %}<li><b>Draft for internal review only. This document is not a calibration certificate.</b></li>{% endif %}
+  </ol>
 </td></tr></table>
-<div class="sec">3 &nbsp;Results</div>
-
-<table class="results points">
-  <tr>
-    <th style="width:6%;">No.</th>
-    <th style="width:26%;">Checked</th>
-    <th class="num" style="width:16%;">Reference</th>
-    <th class="num" style="width:16%;">Instrument</th>
-    <th class="num" style="width:12%;">Error</th>
-    <th class="num" style="width:12%;">Tolerance</th>
-    <th style="width:12%;">Result</th>
-  </tr>
-  {% for p in points %}
-  <tr{% if forloop.counter|divisibleby:2 %} class="alt"{% endif %}>
-    <td class="mono">{{ forloop.counter }}</td>
-    <td><b>{{ p.quantity }}</b>{% if p.unit %} <span class="method">({{ p.unit }})</span>{% endif %}</td>
-    <td class="num mono">{{ p.ref_display|default:"&mdash;" }}</td>
-    <td class="num mono">{{ p.measured_display|default:"&mdash;" }}</td>
-    <td class="num mono">{{ p.error_display|default:"&mdash;" }}</td>
-    <td class="num mono">{% if p.tolerance is not None %}&plusmn; {{ p.tol_display }}{% else %}<span class="na">&mdash;</span>{% endif %}</td>
-    <td>{% if p.passed == True %}<span class="pass">Pass</span>{% elif p.passed == False %}<span class="fail">Fail</span>{% elif not p.complete %}<span class="na">Awaiting</span>{% else %}<span class="na">Recorded</span>{% endif %}</td>
-  </tr>
-  {% empty %}
-  <tr><td colspan="7" class="na">No check points recorded.</td></tr>
-  {% endfor %}
-</table>
-
-<table class="verdict-box">
-  <tr><td class="{% if record.awaiting_readings %}verdict-na{% elif record.outcome == True %}verdict-ok{% elif record.outcome == False %}verdict-bad{% else %}verdict-na{% endif %}">
-    <b>{% if record.awaiting_readings %}Readings not yet entered: no pass or fail statement is made.{% elif record.outcome == True %}The instrument is within tolerance at every point checked and is fit for use.{% elif record.outcome == False %}The instrument is outside tolerance at {{ failed }} point{{ failed|pluralize }} checked and must not be used until it has been adjusted or repaired and calibrated again.{% else %}Results recorded without tolerances: no pass or fail statement is made.{% endif %}</b>
-  </td></tr>
-</table>
-
-<div class="sec">4 &nbsp;Notes and disclaimer</div>
-<ol class="notes-list">
-  <li>Error is the instrument reading minus the reference value. A point passes when the size of the error is no larger than the tolerance.</li>
-  <li>The next due date is set by the laboratory. The instrument's condition may change through use, handling or repair; it must be checked again after any repair or suspected damage.</li>
-  {% if record.notes %}<li>{{ record.notes|linebreaksbr }}</li>{% endif %}
-  {% if record.is_issued %}<li>This certificate is issued electronically{% if issuer %} by {{ issuer }}{% endif %} on {{ record.issued_at|date:"j F Y" }} and is valid without a signature.</li>
-  {% else %}<li><b>Draft for internal review only. This document is not a calibration certificate.</b></li>{% endif %}
-</ol>
-
 <p class="end">&mdash; End of certificate &mdash;</p>
 </body>
 </html>

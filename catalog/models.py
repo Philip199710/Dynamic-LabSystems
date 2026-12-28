@@ -368,6 +368,13 @@ class CalibrationRecord(models.Model):
     )
     ambient_temperature = models.FloatField("Room temperature (\u00b0C)", null=True, blank=True)
     ambient_humidity = models.FloatField("Relative humidity (%)", null=True, blank=True)
+    ADJUSTED_NO = "NO"
+    ADJUSTED_YES = "YES"
+    ADJUSTED_CHOICES = [(ADJUSTED_NO, "No: readings as found"), (ADJUSTED_YES, "Yes: readings shown after adjustment")]
+    adjusted = models.CharField(
+        "Adjusted during calibration?", max_length=3, choices=ADJUSTED_CHOICES, default=ADJUSTED_NO,
+        help_text="If the instrument was adjusted, enter the readings taken after the adjustment.",
+    )
     uncertainty_note = models.CharField(
         "Uncertainty of calibration", max_length=200, blank=True,
         help_text="Optional, e.g. \u00b10.2 \u00b0C (k = 2)",

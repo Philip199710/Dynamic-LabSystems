@@ -42,6 +42,7 @@
       {% if record.ambient_temperature is not None %}<tr><th scope="row">Room temperature</th><td>{{ record.ambient_temperature }} &deg;C</td></tr>{% endif %}
       {% if record.ambient_humidity is not None %}<tr><th scope="row">Humidity</th><td>{{ record.ambient_humidity }} %</td></tr>{% endif %}
       {% if record.uncertainty_note %}<tr><th scope="row">Uncertainty</th><td>{{ record.uncertainty_note }}</td></tr>{% endif %}
+      {% if record.kind == "IN_HOUSE" %}<tr><th scope="row">Adjusted</th><td>{{ record.get_adjusted_display }}</td></tr>{% endif %}
       {% if record.certificate_reference %}<tr><th scope="row">Outside certificate no.</th><td class="mono">{{ record.certificate_reference }}</td></tr>{% endif %}
       <tr><th scope="row">Calibrated by</th><td>{% if record.performed_by %}{{ record.performed_by.get_full_name|default:record.performed_by.get_username }}{% else %}<span class="muted">Set when the readings are entered</span>{% endif %}</td></tr>
       {% if record.is_issued %}<tr><th scope="row">Issued</th><td>{{ record.issued_at|date:"j M Y, H:i" }} by {{ record.issued_by.get_full_name|default:record.issued_by.get_username|default:"—" }}</td></tr>{% endif %}

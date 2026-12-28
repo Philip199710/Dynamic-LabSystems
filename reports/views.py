@@ -280,6 +280,8 @@ def verify_certificate(request, number, token):
     """Public page (no sign-in): confirms a certificate is genuine and shows its key details."""
     from .verify import is_valid
 
+    if number.startswith("CAL-"):
+        return _verify_calibration(request, number, token)
     certificate = None
     if is_valid(number, token):
         certificate = (Certificate.objects.select_related("sample", "sample__lab", "sample__fuel_type", "sample__client", "issued_by")
@@ -289,6 +291,28 @@ def verify_certificate(request, number, token):
     ctx = coa_context(certificate.sample)
     ctx["valid"] = True
     return render(request, "reports/verify.html", ctx)
+
+
+def _verify_calibration(request, number, token):
+    """Public check of an issued calibration certificate (same signed-link scheme as certificates of analysis)."""
+    from catalog.models import CalibrationRecord
+    from catalog.views import _point_rows
+
+    from .verify import is_valid
+
+    record = None
+    if is_valid(number, token):
+        record = (CalibrationRecord.objects.select_related("instrument", "instrument__lab", "issued_by")
+                  .filter(certificate_number=number).first())
+    if record is None:
+        return render(request, "reports/verify.html", {"valid": False, "number": number}, status=404)
+    lab = record.instrument.lab
+    who = (record.issued_by.get_full_name() or record.issued_by.get_username()) if record.issued_by else ""
+    return render(request, "reports/verify_calibration.html", {
+        "valid": True, "record": record, "instrument": record.instrument, "points": _point_rows(record),
+        "lab": lab, "lab_name": lab.name if lab else settings.SITE_NAME, "issuer_name": who,
+        "today": timezone.localdate(),
+    })
 
 
 def label_certificate(request, sample_pk, token):

@@ -120,11 +120,16 @@ class CalibrationCertificateTests(AdminIssueMixin, Base):
 
         _, rec = self.create(**{"pt-1-measured_value": "851.2"})
         ctx = letterhead_context(self.lab)
-        ctx.update(record=rec, instrument=self.inst, points=_point_rows(rec), failed=1, performer="Lena", issuer="")
+        self.inst.test_methods.add(self.density)
+        ctx.update(record=rec, instrument=self.inst, points=_point_rows(rec), failed=1, performer="Lena", issuer="",
+                   methods=list(self.inst.test_methods.all()))
         html = render_to_string("catalog/calibration_pdf.html", ctx)
-        for text in ("CALIBRATION<br>CERTIFICATE", "SN-778", "Hydrometer set H-01", "800.0", "+0.3", "+1.2",
-                     "must not be used", "Draft for internal review only"):
+        # Same layout, simpler: the instrument's ASTM standards and Pass/Fail per check, no measured numbers.
+        for text in ("CALIBRATION<br>CERTIFICATE", "SN-778", "Hydrometer set H-01", "ASTM D4052", "Calibrated for",
+                     "Pass", "Fail", "must not be used", "Draft for internal review only", "available on request"):
             self.assertIn(text, html)
+        for number in ("800.3", "851.2", "+1.2"):
+            self.assertNotIn(number, html)
 
     def test_analyst_without_access_cannot_record(self):
         self.as_user(self.analyst)
@@ -275,3 +280,45 @@ class CalibrationAddonAndIssuerTests(AdminIssueMixin, Base):
         self.client.force_login(self.admin)
         page = self.client.get(reverse("catalog:instrument_detail", args=[self.inst.pk]))
         self.assertContains(page, "Calibrate in-house")
+
+
+@override_settings(GEOIP_LOOKUP=False)
+class CalibrationCertificateProfessionalTests(AdminIssueMixin, Base):
+    def setUp(self):
+        super().setUp()
+        self.setup_addon()
+        self.inst = Instrument.objects.create(name="AWD-18A Density Tester", lab=self.lab, serial_number="SN-31",
+                                              instrument_type="Density")
+        self.as_user(self.mgr)
+
+    def test_adjusted_qr_and_public_verification(self):
+        from reports.verify import token
+        self.client.post(reverse("catalog:calibration_new", args=[self.inst.pk]), post_data(adjusted="YES"))
+        rec = CalibrationRecord.objects.get(instrument=self.inst)
+        self.assertEqual(rec.adjusted, "YES")
+        self.issue(rec)
+        rec.refresh_from_db()
+        from django.test import Client
+        anon = Client()
+        ok = anon.get(reverse("verify_certificate", args=[rec.certificate_number, token(rec.certificate_number)]))
+        self.assertContains(ok, "Genuine calibration certificate")
+        self.assertContains(ok, "SN-31")
+        bad = anon.get(reverse("verify_certificate", args=[rec.certificate_number, "nope"]))
+        self.assertEqual(bad.status_code, 404)
+
+    def test_certificate_statements(self):
+        from django.template.loader import render_to_string
+
+        from catalog.views import _point_rows
+        from reports.views import letterhead_context
+
+        _, rec = (self.client.post(reverse("catalog:calibration_new", args=[self.inst.pk]), post_data()),
+                  None)
+        rec = CalibrationRecord.objects.get(instrument=self.inst)
+        ctx = letterhead_context(self.lab)
+        ctx.update(record=rec, instrument=self.inst, points=_point_rows(rec), failed=0, performer="Lena", issuer="",
+                   methods=[], form_ref="DLS-CAL-F01 Rev 1", interval_months=12, verify_qr="data:image/png;base64,x")
+        html = render_to_string("catalog/calibration_pdf.html", ctx)
+        for text in ("Traceability:", "Decision rule:", "DLS-CAL-F01 Rev 1", "No: results as found", "12 months",
+                     "Scan to verify"):
+            self.assertIn(text, html)

@@ -20,7 +20,7 @@ class InHouseCalibrationForm(forms.ModelForm):
     class Meta:
         model = CalibrationRecord
         fields = ["performed_at", "next_due_date", "procedure", "reference_standard",
-                  "ambient_temperature", "ambient_humidity", "uncertainty_note", "notes"]
+                  "ambient_temperature", "ambient_humidity", "uncertainty_note", "adjusted", "notes"]
         labels = {"performed_at": "Date calibrated", "next_due_date": "Next calibration due",
                   "notes": "Remarks (printed on the certificate)"}
         widgets = {
@@ -33,8 +33,12 @@ class InHouseCalibrationForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["procedure"].required = True
+        self.fields["adjusted"].required = False
         self.fields["reference_standard"].help_text = "Needed before the certificate can be issued."
         self.fields["next_due_date"].help_text = "Usually 6 or 12 months after the calibration date."
+
+    def clean_adjusted(self):
+        return self.cleaned_data.get("adjusted") or CalibrationRecord.ADJUSTED_NO
 
     def clean(self):
         cleaned = super().clean()

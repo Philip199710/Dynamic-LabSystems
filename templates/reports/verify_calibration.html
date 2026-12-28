@@ -1,0 +1,33 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Calibration certificate {{ record.certificate_number }} verified · Dynamic LabSystems</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/lab-mark.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <main class="login-wrap">
+    <div class="login-card vf-card">
+      <div class="login-logo">{% include "partials/lab_logo.html" with size="lg" %}</div>
+      <p class="vf-status vf-ok"><span aria-hidden="true">&#10003;</span> Genuine calibration certificate</p>
+      <h1>{{ record.certificate_number }}</h1>
+      <p class="help vf-lead">Issued by <strong>{{ lab_name }}</strong> on {{ record.issued_at|date:"j F Y" }}. The details below are the laboratory's own record. If your copy differs in any way, contact the laboratory.</p>
+      <table class="compact vf-kv">
+        <tr><th scope="row">Instrument</th><td>{{ instrument.name }}</td></tr>
+        <tr><th scope="row">Serial no.</th><td class="mono">{{ instrument.serial_number|default:"not recorded" }}</td></tr>
+        <tr><th scope="row">Calibrated</th><td>{{ record.performed_at|date:"j M Y" }}</td></tr>
+        <tr><th scope="row">Next due</th><td>{{ record.next_due_date|date:"j M Y"|default:"not set" }}{% if record.next_due_date and record.next_due_date < today %} <strong class="vf-bad">(overdue)</strong>{% endif %}</td></tr>
+        <tr><th scope="row">Issued by</th><td>{{ issuer_name|default:"—" }}</td></tr>
+        <tr><th scope="row">Result</th><td>{% if record.outcome == True %}<strong class="vf-good">Pass: within tolerance</strong>{% elif record.outcome == False %}<strong class="vf-bad">Fail: outside tolerance</strong>{% else %}Recorded{% endif %}</td></tr>
+      </table>
+      <table class="compact vf-results">
+        <thead><tr><th scope="col">Checked</th><th scope="col">Result</th></tr></thead>
+        <tbody>{% for p in points %}<tr><td>{{ p.quantity }}</td><td>{% if p.passed == True %}<span class="vf-good">Pass</span>{% elif p.passed == False %}<span class="vf-bad">Fail</span>{% else %}Recorded{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </main>
+</body>
+</html>

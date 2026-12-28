@@ -152,7 +152,13 @@ def _point_initial(instrument):
     spare = {"quantity": instrument.instrument_type or (method.name if method else ""),
              "unit": method.unit if method else ""}
     plan = plan_for(instrument)
-    rows = [{"quantity": q, "unit": u, "tolerance": t} for q, u, t in plan["points"]] if plan else []
+    rows = []
+    for point in (plan["points"] if plan else []):
+        q, u, t = point[:3]
+        row = {"quantity": q, "unit": u, "tolerance": t}
+        if len(point) > 3 and point[3] is not None:
+            row["reference_value"] = point[3]  # textbook / nominal reference value
+        rows.append(row)
     return rows + [spare] * max(1, 5 - len(rows))
 
 
@@ -320,7 +326,20 @@ def calibration_pdf(request, pk):
                failed=sum(1 for p in rows if p.passed is False),
                performer=who(record.performed_by), issuer=who(record.issued_by),
                standards=", ".join(sorted({m.standard_reference for m in instrument.test_methods.all()})),
+               methods=list(instrument.test_methods.filter(active=True).order_by("standard_reference", "name")),
+               form_ref=getattr(settings, "CALIBRATION_FORM_REF", "DLS-CAL-F01 Rev 1"),
+               interval_months=(round((record.next_due_date - record.performed_at).days / 30.44)
+                                if record.next_due_date and record.performed_at else None),
                draft_watermark=str(settings.BASE_DIR / "static" / "img" / "coa-draft-watermark.png"))
+    if record.is_issued:
+        from django.urls import reverse
+
+        from reports.verify import qr_png_data_uri, token
+
+        path = reverse("verify_certificate", args=[record.certificate_number, token(record.certificate_number)])
+        base = (getattr(settings, "SITE_URL", "") or "").rstrip("/") or request.build_absolute_uri("/").rstrip("/")
+        ctx["verify_url"] = base + path
+        ctx["verify_qr"] = qr_png_data_uri(ctx["verify_url"])
     pdf = render_pdf("catalog/calibration_pdf.html", ctx)
     if pdf is None:
         return HttpResponse("Error generating PDF", status=500)
