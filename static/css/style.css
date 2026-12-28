@@ -723,7 +723,7 @@ a.tr-chip:hover { outline: 2px solid #3d7bff; outline-offset: 1px; }
   .q-cards, .mr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .q-cards, .mr-kpis, .form-grid { grid-template-columns: 1fr; }
+  .q-cards, .mr-kpis, .form-grid { grid-template-columns: minmax(0, 1fr); }
   .q-list li { flex-direction: column; gap: .15rem; } .q-list li span { text-align: left; }
   .pkg-assign { flex-direction: column; }
 }
@@ -905,3 +905,31 @@ a.tr-chip:hover { outline: 2px solid #3d7bff; outline-offset: 1px; }
 .cal-points input { width: 100%; min-width: 6rem; }
 .cal-choice { margin-bottom: .9rem; }
 .cal-choice .help { margin: .45rem 0 0; }
+
+/* Phone layout: lists become stacked cards, inputs large enough that iPhone doesn't zoom on tap */
+@media (max-width: 640px) {
+  input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { font-size: 16px; }
+  .field-check label, .field label { overflow-wrap: anywhere; }
+  table.stack { border: 0; min-width: 0 !important; width: 100%; }
+  table.stack thead { display: none; }
+  table.stack tr.stack-head, table.stack tr.wl-gap, table.stack tr[hidden] { display: none; }
+  table.stack td:has(> .tdv > input[type=checkbox]:only-child) { justify-content: flex-start; }
+  table.stack, table.stack tbody, table.stack tfoot, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack tr { border: 1px solid var(--border); border-radius: 10px; padding: .45rem .8rem; margin-bottom: .6rem; background: var(--card); }
+  table.stack tr:hover { background: var(--card); }
+  table.stack td { display: flex; justify-content: space-between; align-items: baseline; gap: .9rem; padding: .32rem 0; border: 0 !important; text-align: right; white-space: normal; min-width: 0; }
+  table.stack td + td { border-top: 1px solid var(--border) !important; }
+  table.stack td::before { content: attr(data-label); flex: 0 0 38%; text-align: left; font-size: .76rem; font-weight: 600; color: var(--muted); }
+  table.stack td[data-label=""] { justify-content: flex-start; text-align: left; }
+  table.stack td[data-label=""]::before { display: none; }
+  table.stack td > * { min-width: 0; }
+  table.stack .tdv { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  table.stack td[data-label=""] .tdv { text-align: left !important; }
+  table.stack .tdv > * { white-space: normal; }
+  table.stack td:has(input:not([type=checkbox]):not([type=hidden]), select, textarea) { flex-direction: column; align-items: stretch; gap: .3rem; text-align: left; }
+  table.stack td:has(input:not([type=checkbox]):not([type=hidden]), select, textarea)::before { flex: none; }
+  table.stack .tdv .btn { white-space: nowrap; }
+  .card:has(> table.stack), .table-scroll:has(> table.stack) { overflow-x: visible; }
+}
+.tdv { display: contents; }
+@media (max-width: 640px) { table.stack .tdv { display: block; } }

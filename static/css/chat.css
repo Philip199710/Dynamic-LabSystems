@@ -68,3 +68,4 @@
   .chat-side-note { display: none; }
   .chat-hint { padding-left: 1.25rem; }
 }
+@media (max-width: 640px) { .chat-compose textarea { font-size: 16px; } }
