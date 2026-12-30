@@ -1,12 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Monthly report {{ start|date:"F Y" }} · {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ period.title }} · {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>Monthly report · {{ start|date:"F Y" }}</h1><p class="subtitle">{{ lab.name }} · {{ start|date:"j M" }} – {{ end|date:"j M Y" }} · compared with the month before</p></div>
+{% with noun=period.noun %}
+<div class="page-header"><div><h1>{{ period.title }}</h1><p class="subtitle">{{ lab.name }} · {{ period.label }} · compared with the {{ noun }} before{% if period.in_progress %} · <strong>{{ noun|capfirst }} still in progress</strong>{% endif %}</p></div>
   <div class="page-actions no-print">
-    <form method="get"><label class="sr-only" for="month">Month</label><select id="month" name="month" onchange="this.form.submit()">{% for m in months %}<option value="{{ m|date:'Y-m' }}"{% if m == start %} selected{% endif %}>{{ m|date:"F Y" }}</option>{% endfor %}</select></form>
-    <button class="btn secondary" type="button" onclick="window.print()">Print or save as PDF</button>
+    <form method="get" class="rp-pick">
+      <input type="hidden" name="period" value="{{ kind }}">
+      <label class="sr-only" for="rp-value">{{ noun|capfirst }}</label>
+      <select id="rp-value" name="{{ kind }}" onchange="this.form.submit()">{% for v, t in choices %}<option value="{{ v }}"{% if v == period.value %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    </form>
+    <a class="btn" href="{% url 'quality:report_pdf' %}?period={{ kind }}&amp;{{ kind }}={{ period.value }}">Download PDF</a>
   </div></div>
 <div class="no-print">{% include "quality/_nav.html" with tab="report" %}</div>
+<div class="rp-switch no-print" role="tablist" aria-label="Report period">
+  <a role="tab" href="?period=week" class="{% if kind == 'week' %}active{% endif %}" aria-selected="{% if kind == 'week' %}true{% else %}false{% endif %}">Weekly</a>
+  <a role="tab" href="?period=month" class="{% if kind == 'month' %}active{% endif %}" aria-selected="{% if kind == 'month' %}true{% else %}false{% endif %}">Monthly</a>
+  <span class="help">Emailed automatically as a PDF{% if kind == 'week' %} every Monday for the week before{% else %} on the 1st for the month before{% endif %}.</span>
+</div>
 
 <div class="mr-kpis">
   {% include "quality/_kpi.html" with label="Samples received" now=cur.received before=prev.received %}
@@ -14,7 +24,7 @@
   {% include "quality/_kpi.html" with label="Results entered" now=cur.results before=prev.results %}
   {% include "quality/_kpi.html" with label="Out of specification" now=cur.out_of_spec before=prev.out_of_spec suffix=cur.oos_rate lower_better=1 %}
   {% include "quality/_kpi.html" with label="Typical turnaround (days)" now=cur.tat_median before=prev.tat_median lower_better=1 %}
-  {% include "quality/_kpi.html" with label="9 in 10 done within (days)" now=cur.tat_p90 before=prev.tat_p90 lower_better=1 %}
+  {% include "quality/_kpi.html" with label="Sign-ins" now=access.signins before=access_prev.signins %}
 </div>
 
 <div class="grid cols-2">
@@ -22,11 +32,11 @@
     <p class="section-title">Busiest tests</p>
     {% for t in cur.top_tests %}
     <div class="mr-bar"><span class="mr-name">{{ t.name }}</span><span class="mr-track"><i style="width: {% widthratio t.n max_test 100 %}%"></i></span><span class="mr-n">{{ t.n }}{% if t.out %} <em>{{ t.out }} out</em>{% endif %}</span></div>
-    {% empty %}<p class="empty">No results entered this month.</p>{% endfor %}
+    {% empty %}<p class="empty">No results entered this {{ noun }}.</p>{% endfor %}
   </div>
   <div class="card">
     <p class="section-title">Samples by product</p>
-    <table class="compact"><tbody>{% for f in cur.by_fuel %}<tr><td>{{ f.fuel_type__name }}</td><td class="text-right"><strong>{{ f.n }}</strong></td></tr>{% empty %}<tr><td><p class="empty">No samples received.</p></td></tr>{% endfor %}</tbody></table>
+    <table class="compact no-stack"><tbody>{% for f in cur.by_fuel %}<tr><td>{{ f.fuel_type__name }}</td><td class="text-right"><strong>{{ f.n }}</strong></td></tr>{% empty %}<tr><td><p class="empty">No samples received.</p></td></tr>{% endfor %}</tbody></table>
   </div>
 </div>
 
@@ -36,10 +46,20 @@
     <p class="{% if cur.qc_out %}mr-bad{% endif %}"><strong>{{ cur.qc_out }}</strong> out of control · <strong>{{ cur.qc_warn }}</strong> warning{{ cur.qc_warn|pluralize }}</p></div>
   <div class="card mr-block"><p class="section-title">Problems &amp; complaints</p>
     <p><strong>{{ cur.nc_raised }}</strong> raised ({{ cur.complaints }} complaint{{ cur.complaints|pluralize }}) · <strong>{{ cur.nc_closed }}</strong> closed</p>
-    <p class="{% if cur.nc_open_now %}mr-warn{% endif %}"><strong>{{ cur.nc_open_now }}</strong> open today</p></div>
+    <p class="{% if health.nc_open %}mr-warn{% endif %}"><strong>{{ health.nc_open }}</strong> open today</p></div>
   <div class="card mr-block"><p class="section-title">Equipment</p>
     <p><strong>{{ cur.calibrations }}</strong> instrument{{ cur.calibrations|pluralize }} calibrated · <strong>{{ cur.maintenance }}</strong> maintenance job{{ cur.maintenance|pluralize }}</p>
-    <p class="{% if cur.cal_overdue_now %}mr-bad{% endif %}"><strong>{{ cur.cal_overdue_now }}</strong> calibration{{ cur.cal_overdue_now|pluralize }} overdue today</p></div>
+    <p class="{% if health.cal_overdue %}mr-bad{% endif %}"><strong>{{ health.cal_overdue }}</strong> calibration{{ health.cal_overdue|pluralize }} overdue today</p></div>
 </div>
-<p class="help">Generated {{ generated_at|date:"j M Y, H:i" }}. Open tests today: {{ cur.open_tests_now }}. Samples disposed this month: {{ cur.disposed }}.</p>
+
+<div class="grid cols-2">
+  <div class="card mr-block"><p class="section-title">Team activity</p>
+    <p><strong>{{ access.signins }}</strong> sign-in{{ access.signins|pluralize }} by <strong>{{ access.active_users }}</strong> user{{ access.active_users|pluralize }} (last {{ noun }}: {{ access_prev.signins }} by {{ access_prev.active_users }})</p>
+    <p class="{% if access.blocked or access.failed %}mr-warn{% endif %}"><strong>{{ access.blocked }}</strong> blocked · <strong>{{ access.failed }}</strong> wrong password · <strong>{{ access.new_pcs }}</strong> new PC request{{ access.new_pcs|pluralize }}</p></div>
+  <div class="card mr-block"><p class="section-title">Needs attention today</p>
+    <p class="{% if health.overdue_tests %}mr-bad{% endif %}"><strong>{{ health.open_tests }}</strong> open test{{ health.open_tests|pluralize }}, <strong>{{ health.overdue_tests }}</strong> overdue</p>
+    <p class="{% if health.qc_out or health.stock_expired %}mr-warn{% endif %}"><strong>{{ health.qc_out }}</strong> QC sample{{ health.qc_out|pluralize }} out of control · <strong>{{ health.stock_expired }}</strong> expired stock item{{ health.stock_expired|pluralize }}</p></div>
+</div>
+<p class="help">Generated {{ generated_at|date:"j M Y, H:i" }}. Samples disposed this {{ noun }}: {{ cur.disposed }}.{% if cur.tat_p90 is not None %} 9 in 10 certificates issued within {{ cur.tat_p90 }} day{{ cur.tat_p90|pluralize }}.{% endif %}</p>
+{% endwith %}
 {% endblock %}

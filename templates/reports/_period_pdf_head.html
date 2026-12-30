@@ -1,0 +1,41 @@
+<style>
+  @page {
+    size: a4 portrait;
+    margin: 0;
+    @frame header_frame { -pdf-frame-content: doc-header; left: 1.5cm; width: 18cm; top: 0.9cm; height: 1.1cm; }
+    @frame content_frame { left: 1.5cm; width: 18cm; top: 2.1cm; height: 24.6cm; }
+    @frame footer_frame { -pdf-frame-content: doc-footer; left: 1.5cm; width: 18cm; top: 27.1cm; height: 1.6cm; }
+  }
+{% include "reports/_pdf_styles.html" %}
+  .rh { width: 100%; }
+  .rh td { font-size: 7.8px; color: #667085; vertical-align: bottom; padding-bottom: 3px; }
+  .rh td.r { text-align: right; }
+  .rh b { color: #1e2a44; }
+  .rh-rule { height: 1.2px; background-color: #1e2a44; }
+  .band { width: 100%; background-color: #1e2a44; }
+  .band td { color: #ffffff; padding: 12px 14px; vertical-align: middle; }
+  .band .logo { width: 1.5cm; background-color: #ffffff; text-align: center; padding: 6px; }
+  .band .logo img { width: 1.3cm; height: 1.3cm; }
+  .b-kind { font-size: 7px; color: #aab4c5; text-transform: uppercase; letter-spacing: 1.2px; }
+  .b-title { font-size: 17px; font-weight: bold; color: #ffffff; margin-top: 2px; }
+  .b-sub { font-size: 8.5px; color: #d0d6e2; margin-top: 3px; }
+  .b-red { height: 2.5px; background-color: #c42b22; }
+  .sec { font-size: 9.5px; font-weight: bold; color: #1e2a44; text-transform: uppercase; letter-spacing: 0.8px; margin: 14px 0 5px; padding-bottom: 2px; border-bottom: 0.8px solid #1e2a44; }
+  table.kpi { width: 17.3cm; }
+  table.kpi td { border: 0.6px solid #dfe3ea; padding: 7px 8px; vertical-align: top; width: 16.6%; }
+  .k-l { font-size: 6.8px; color: #667085; text-transform: uppercase; letter-spacing: 0.5px; }
+  .k-v { font-size: 15px; font-weight: bold; color: #1e2a44; margin-top: 3px; }
+  .k-s { font-size: 6.8px; color: #667085; margin-top: 2px; }
+  .up { color: #1f7a4d; } .down { color: #b42318; }
+  table.t { width: 17.3cm; }
+  table.t th { background-color: #1e2a44; color: #ffffff; font-size: 7.2px; text-transform: uppercase; letter-spacing: 0.4px; padding: 5px 5px; text-align: left; }
+  table.t td { font-size: 8px; padding: 4px 5px; border-bottom: 0.5px solid #dfe3ea; color: #1d2939; vertical-align: top; }
+  table.t tr.alt td { background-color: #f4f6fa; }
+  table.t td.n, table.t th.n { text-align: right; padding-right: 8px; }
+  table.t tr.tot td { font-weight: bold; border-top: 1px solid #1e2a44; background-color: #eef1f6; }
+  .bad { color: #b42318; font-weight: bold; } .warn { color: #9a6a00; font-weight: bold; }
+  .note { font-size: 7.6px; color: #667085; margin-top: 8px; line-height: 1.4; }
+  .attn { font-size: 8.4px; color: #1d2939; line-height: 1.5; }
+  .ft { width: 100%; } .ft td { font-size: 7px; color: #98a2b3; } .ft td.r { text-align: right; }
+  .ft-rule { height: 0.6px; background-color: #d0d5dd; margin-bottom: 4px; }
+</style>

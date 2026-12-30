@@ -24,4 +24,5 @@ urlpatterns = [
     path("packages/<int:pk>/edit/", views.package_edit, name="package_edit"),
     path("settings/", views.lab_settings, name="settings"),
     path("report/", views.monthly_report, name="monthly_report"),
+    path("report/pdf/", views.report_pdf, name="report_pdf"),
 ]

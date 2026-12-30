@@ -429,3 +429,83 @@ class RolesCreatedOnMigrateTests(TestCase):
         viewer.permissions.add(extra)
         grant_role_permissions()
         self.assertTrue(viewer.permissions.filter(pk=extra.pk).exists())
+
+
+@override_settings(GEOIP_LOOKUP=False, DMS_EMAIL_ASYNC=False, DMS_NOTIFICATION_EMAIL="ops@example.com",
+                   SITE_URL="https://lab.example")
+class PeriodicReportTests(Base):
+    def setUp(self):
+        super().setUp()
+        st = SampleTest.objects.create(sample=self.sample, test_method=self.density)
+        TestResult.objects.create(sample_test=st, value=900, entered_by=self.analyst)
+        self.mgr.email = "lena@example.com"
+        self.mgr.save()
+
+    def test_periods(self):
+        from datetime import date
+
+        from . import periodic as P
+        b = P.bounds("week", "2026-W53")
+        self.assertEqual((b["start"], b["last"]), (date(2026, 12, 28), date(2027, 1, 3)))
+        self.assertEqual(b["label"], "28 Dec 2026 – 3 Jan 2027")
+        self.assertEqual(P.previous_complete("week", date(2026, 12, 28))["value"], "2026-W52")
+        self.assertEqual(P.previous_complete("month", date(2027, 1, 1))["value"], "2026-12")
+        self.assertEqual(P.bounds("month", "2027-02")["last"], date(2027, 2, 28))
+        self.assertEqual(P.bounds("week", "garbage")["kind"], "week")
+
+    def test_lab_weekly_and_monthly_pages_and_pdf(self):
+        self.as_user(self.mgr)
+        from . import periodic as P
+        wk = P.bounds("week")["value"]
+        week = self.client.get(reverse("quality:monthly_report") + f"?period=week&week={wk}")
+        self.assertContains(week, "Weekly report")
+        self.assertEqual(week.context["cur"]["received"], 1)
+        self.assertEqual(week.context["cur"]["out_of_spec"], 1)
+        month = self.client.get(reverse("quality:monthly_report") + "?period=month")
+        self.assertContains(month, "Monthly report")
+        for kind in ("week", "month"):
+            pdf = self.client.get(reverse("quality:report_pdf") + f"?period={kind}")
+            self.assertEqual(pdf["Content-Type"], "application/pdf")
+            self.assertIn(f"{'weekly' if kind == 'week' else 'monthly'}-report", pdf["Content-Disposition"])
+
+    def test_admin_report_is_admin_only(self):
+        from django.test import Client
+        self.as_user(self.mgr)
+        self.assertEqual(self.client.get(reverse("labs:reports")).status_code, 403)
+        boss = User.objects.create_superuser("boss", password=PW)
+        admin = Client()
+        admin.force_login(boss)
+        from . import periodic as P
+        resp = admin.get(reverse("labs:reports") + f"?period=week&week={P.bounds('week')['value']}")
+        self.assertContains(resp, "All customer labs")
+        self.assertEqual(resp.context["total"]["received"], 1)
+        self.lab.devices_per_login = 5
+        self.lab.save()
+        resp = admin.get(reverse("labs:reports") + "?period=month")
+        self.assertTrue(any("licence limits relaxed" in a for a in resp.context["attention"]))
+        pdf = admin.get(reverse("labs:reports_pdf") + "?period=month")
+        self.assertEqual(pdf["Content-Type"], "application/pdf")
+
+    def test_scheduled_emails_once_on_monday_and_first(self):
+        from datetime import date
+
+        from . import periodic as P
+        monday = date(2026, 12, 28)
+        self.assertEqual(P.run_scheduled(monday), 2)  # lab report + Dynamic APAC report
+        self.assertEqual(P.run_scheduled(monday), 0)  # not twice
+        lab_mail = [m for m in mail.outbox if "lena@example.com" in m.to][0]
+        self.assertIn("Weekly report", lab_mail.subject)
+        self.assertEqual(lab_mail.attachments[0][2], "application/pdf")
+        ops = [m for m in mail.outbox if "ops@example.com" in m.to][0]
+        self.assertIn("All labs", ops.subject)
+        mail.outbox.clear()
+        self.assertEqual(P.run_scheduled(date(2027, 1, 1)), 2)  # a Friday and the 1st: monthly only
+        self.assertTrue(all("Monthly report" in m.subject for m in mail.outbox))
+        mail.outbox.clear()
+        self.assertEqual(P.run_scheduled(date(2027, 1, 6)), 0)  # ordinary Wednesday
+
+    def test_weekly_defaults_to_last_full_week(self):
+        from . import periodic as P
+        self.as_user(self.mgr)
+        resp = self.client.get(reverse("quality:monthly_report") + "?period=week")
+        self.assertEqual(resp.context["period"]["value"], P.previous_complete("week")["value"])

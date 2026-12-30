@@ -415,21 +415,31 @@ def month_figures(lab, start, end):
 
 @login_required
 def monthly_report(request):
+    """Weekly or monthly report for the signed-in lab (?period=week|month)."""
+    from . import periodic
+
     lab = _lab(request)
-    start, end = _month_bounds(request.GET.get("month"))
-    prev_start = (start - timedelta(days=1)).replace(day=1)
-    cur = month_figures(lab, start, end)
-    prev = month_figures(lab, prev_start, start)
-    def pct(a, b):
-        return round(100 * a / b, 1) if b else None
-    cur["oos_rate"], prev["oos_rate"] = pct(cur["out_of_spec"], cur["graded"]), pct(prev["out_of_spec"], prev["graded"])
-    months = []
-    m = timezone.localdate().replace(day=1)
-    for _ in range(12):
-        months.append(m)
-        m = (m - timedelta(days=1)).replace(day=1)
-    max_test = max([t["n"] for t in cur["top_tests"]] or [1])
-    return render(request, "quality/monthly_report.html", {
-        "lab": lab, "start": start, "end": end - timedelta(days=1), "cur": cur, "prev": prev, "months": months,
-        "max_test": max_test, "generated_at": timezone.localtime(),
-    })
+    kind = periodic.WEEK if request.GET.get("period") == periodic.WEEK else periodic.MONTH
+    value = request.GET.get(kind) or (request.GET.get("month") if kind == periodic.MONTH else None)
+    b = periodic.bounds(kind, value) if value or kind == periodic.MONTH else periodic.previous_complete(kind)
+    ctx = periodic.lab_report(lab, b)
+    ctx.update({"choices": periodic.choices(kind), "kind": kind})
+    return render(request, "quality/monthly_report.html", ctx)
+
+
+@login_required
+def report_pdf(request):
+    from django.http import HttpResponse
+
+    from . import periodic
+
+    lab = _lab(request)
+    kind = periodic.WEEK if request.GET.get("period") == periodic.WEEK else periodic.MONTH
+    b = periodic.bounds(kind, request.GET.get(kind))
+    data = periodic.lab_pdf(lab, b)
+    if not data:
+        messages.error(request, "The PDF could not be made. Please try again.")
+        return redirect(f"{request.path.rsplit('pdf/', 1)[0]}?period={kind}&{kind}={b['value']}")
+    resp = HttpResponse(data, content_type="application/pdf")
+    resp["Content-Disposition"] = f'attachment; filename="{periodic._filename(lab.code.lower(), b)}"'
+    return resp

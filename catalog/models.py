@@ -389,6 +389,14 @@ class CalibrationRecord(models.Model):
     class Meta:
         ordering = ["-performed_at", "-created_at"]
 
+    revision = models.PositiveIntegerField(default=0, editable=False,
+                                           help_text="0 = as first issued; goes up by one each time an administrator amends it")
+    amended_at = models.DateTimeField(null=True, blank=True, editable=False)
+    amended_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", editable=False,
+    )
+    amendment_reason = models.CharField(max_length=300, blank=True, editable=False)
+
     def __str__(self):
         return f"{self.instrument.name} calibrated {self.performed_at}"
 
@@ -418,6 +426,31 @@ class CalibrationRecord(models.Model):
         """Number of check points still missing a reference value or an instrument reading."""
         return sum(1 for p in self.points.all() if not p.complete)
 
+    def amend(self, user, reason):
+        """Record that an administrator changed this issued certificate (same number, next revision)."""
+        from django.utils import timezone
+
+        self.revision += 1
+        self.amended_at = timezone.now()
+        self.amended_by = user
+        self.amendment_reason = reason[:300]
+        self.save(update_fields=["revision", "amended_at", "amended_by", "amendment_reason"])
+        CalibrationCertificateLog.objects.create(
+            certificate_number=self.certificate_number, action=CalibrationCertificateLog.AMENDED,
+            revision=self.revision, reason=reason[:300], by=user, lab=self.instrument.lab,
+            instrument_name=self.instrument.name)
+
+    def delete_certificate(self, user, reason):
+        """Delete this record; an issued certificate's number is logged as withdrawn first."""
+        instrument = self.instrument
+        if self.certificate_number:
+            CalibrationCertificateLog.objects.create(
+                certificate_number=self.certificate_number, action=CalibrationCertificateLog.DELETED,
+                revision=self.revision, reason=reason[:300], by=user, lab=instrument.lab,
+                instrument_name=instrument.name)
+        self.delete()
+        instrument.sync_calibration_cache()
+
     def issue(self, user):
         from django.db.models import Max
         from django.utils import timezone
@@ -426,13 +459,40 @@ class CalibrationRecord(models.Model):
             return
         year = timezone.localdate().year
         prefix = f"CAL-{year}-"
-        last = (CalibrationRecord.objects.filter(certificate_number__startswith=prefix)
-                .aggregate(m=Max("certificate_number"))["m"])
-        n = int(last.split("-")[-1]) + 1 if last else 1
+        used = [CalibrationRecord.objects.filter(certificate_number__startswith=prefix)
+                .aggregate(m=Max("certificate_number"))["m"],
+                # numbers of deleted certificates are never given out again
+                CalibrationCertificateLog.objects.filter(certificate_number__startswith=prefix)
+                .aggregate(m=Max("certificate_number"))["m"]]
+        used = [u for u in used if u]
+        n = max(int(u.split("-")[-1]) for u in used) + 1 if used else 1
         self.certificate_number = f"{prefix}{n:04d}"
         self.issued_at = timezone.now()
         self.issued_by = user
         self.save(update_fields=["certificate_number", "issued_at", "issued_by"])
+
+
+class CalibrationCertificateLog(models.Model):
+    """Every amendment or deletion of an issued calibration certificate, kept after the record is gone."""
+
+    AMENDED = "AMENDED"
+    DELETED = "DELETED"
+    ACTION_CHOICES = [(AMENDED, "Amended"), (DELETED, "Deleted (withdrawn)")]
+
+    certificate_number = models.CharField(max_length=32, db_index=True)
+    action = models.CharField(max_length=10, choices=ACTION_CHOICES)
+    revision = models.PositiveIntegerField(default=0)
+    reason = models.CharField(max_length=300)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    at = models.DateTimeField(auto_now_add=True)
+    lab = models.ForeignKey("labs.Lab", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    instrument_name = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["-at"]
+
+    def __str__(self):
+        return f"{self.certificate_number} {self.get_action_display().lower()}"
 
 
 class CalibrationPoint(models.Model):

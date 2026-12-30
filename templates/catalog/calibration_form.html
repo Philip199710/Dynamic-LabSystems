@@ -3,8 +3,8 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>{% if record %}Edit calibration{% else %}Calibrate {{ instrument.name }}{% endif %}</h1>
-    <p class="subtitle">{{ instrument.name }}{% if instrument.serial_number %} &middot; serial {{ instrument.serial_number }}{% endif %}. Saved as a draft first; the certificate is issued from the next page.</p>
+    <h1>{% if record.is_issued %}Amend certificate <span class="mono">{{ record.certificate_number }}</span>{% elif record %}Edit calibration{% else %}Calibrate {{ instrument.name }}{% endif %}</h1>
+    <p class="subtitle">{{ instrument.name }}{% if instrument.serial_number %} &middot; serial {{ instrument.serial_number }}{% endif %}.{% if record.is_issued %} The certificate keeps its number and becomes revision {{ record.revision|add:1 }}.{% else %} Saved as a draft first; the certificate is issued from the next page.{% endif %}</p>
   </div>
   <a href="{% if record %}{% url 'catalog:calibration_detail' record.pk %}{% else %}{% url 'catalog:instrument_detail' instrument.pk %}{% endif %}" class="btn secondary">&larr; Back</a>
 </div>
@@ -12,6 +12,14 @@
 <form method="post" data-enter-next>
   {% csrf_token %}
   {{ form.non_field_errors }}
+  {% if record.is_issued %}
+  <div class="card cal-amend">
+    <div class="section-title">Reason for the change</div>
+    <p class="help" style="margin-top:0;">This certificate is already issued. The reason is printed on the amended certificate, shown when its QR code is scanned, and kept in the record.</p>
+    <div class="field"><label for="amend_reason">Reason <span class="req" aria-hidden="true">*</span></label>
+      <input type="text" id="amend_reason" name="amend_reason" maxlength="300" required value="{{ amend_reason }}" placeholder="e.g. Reference thermometer certificate number corrected"></div>
+  </div>
+  {% endif %}
   <div class="card">
     <div class="section-title">1 &nbsp;Calibration details</div>
     <div class="cal-grid">

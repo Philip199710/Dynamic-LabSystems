@@ -55,7 +55,7 @@
       {% if can_manage %}<a class="btn secondary" href="{% url 'quality:qc_new' %}">Add a QC check sample</a>{% endif %}
       {% if perms.quality.add_stockitem %}<a class="btn secondary" href="{% url 'quality:stock_new' %}">Add a stock item</a>{% endif %}
       {% if perms.catalog.add_testpackage %}<a class="btn secondary" href="{% url 'quality:package_new' %}">Create a test package</a>{% endif %}
-      <a class="btn secondary" href="{% url 'quality:monthly_report' %}">This month's report</a>
+      <a class="btn secondary" href="{% url 'quality:monthly_report' %}">Weekly &amp; monthly reports</a>
     </div>
     <p class="help" style="margin-top:1rem;">{{ packages }} test package{{ packages|pluralize }} available for assigning tests.</p>
   </div>

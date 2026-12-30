@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Delete {% if record.is_issued %}{{ record.certificate_number }}{% else %}calibration draft{% endif %} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Delete {% if record.is_issued %}certificate <span class="mono">{{ record.certificate_number }}</span>{% else %}calibration draft{% endif %}</h1>
+    <p class="subtitle"><a href="{% url 'catalog:instrument_detail' instrument.pk %}">{{ instrument.name }}</a> &middot; calibrated {{ record.performed_at|date:"j M Y" }}</p>
+  </div>
+  <a href="{% url 'catalog:calibration_detail' record.pk %}" class="btn secondary">&larr; Back</a>
+</div>
+<div class="card" style="max-width:44rem;">
+  {% if record.is_issued %}
+  <div class="notice notice-red" role="alert"><strong>This can't be undone.</strong> The calibration and its check points are removed. The number {{ record.certificate_number }} is never reused, and anyone who scans the certificate's QR code is told it was withdrawn by the laboratory.</div>
+  <p class="help">If only some details are wrong, use <b>Amend</b> instead: the certificate keeps its number and the change is recorded.</p>
+  {% else %}
+  <p>This draft and its check points will be removed. It was never issued, so no certificate is affected.</p>
+  {% endif %}
+  <form method="post">{% csrf_token %}
+    {% if error %}<div class="form-errors">{{ error }}</div>{% endif %}
+    {% if record.is_issued %}
+    <div class="field"><label for="reason">Reason for deleting <span class="req" aria-hidden="true">*</span></label>
+      <input type="text" id="reason" name="reason" maxlength="300" required value="{{ reason }}" placeholder="e.g. Readings were set points, not measurements; calibration to be repeated"></div>
+    <div class="field"><label for="confirm_number">Type {{ record.certificate_number }} to confirm <span class="req" aria-hidden="true">*</span></label>
+      <input type="text" id="confirm_number" name="confirm_number" autocomplete="off" required class="mono"></div>
+    {% endif %}
+    <div class="form-actions"><button class="btn btn-danger" type="submit">Delete {% if record.is_issued %}certificate{% else %}draft{% endif %}</button> <a class="btn secondary" href="{% url 'catalog:calibration_detail' record.pk %}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

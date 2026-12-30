@@ -95,6 +95,8 @@ def kick(today=None):
     def work():
         try:
             run_if_due(today)
+            from .periodic import run_scheduled
+            run_scheduled(today)
         except Exception:
             logger.exception("Daily reminder job failed")
         finally:

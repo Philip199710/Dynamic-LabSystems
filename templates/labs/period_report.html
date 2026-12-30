@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ period.title }} · All labs · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="console-hero"><div><span class="adm-badge"><i></i>Dynamic APAC admin</span><h1>{{ period.title }}</h1><p class="muted" style="margin:.3rem 0 0;">All customer labs · {{ period.label }} · compared with the {{ period.noun }} before{% if period.in_progress %} · <strong>{{ period.noun }} still in progress</strong>{% endif %}</p></div></div>
+{% include "labs/_nav.html" with tab="reports" %}
+<div class="rp-switch" role="tablist" aria-label="Report period">
+  <a role="tab" href="?period=week" class="{% if kind == 'week' %}active{% endif %}" aria-selected="{% if kind == 'week' %}true{% else %}false{% endif %}">Weekly</a>
+  <a role="tab" href="?period=month" class="{% if kind == 'month' %}active{% endif %}" aria-selected="{% if kind == 'month' %}true{% else %}false{% endif %}">Monthly</a>
+  <form method="get" class="rp-pick" style="margin-left:.4rem;"><input type="hidden" name="period" value="{{ kind }}"><label class="sr-only" for="rp-value">{{ period.noun|capfirst }}</label>
+    <select id="rp-value" name="{{ kind }}" onchange="this.form.submit()">{% for v, t in choices %}<option value="{{ v }}"{% if v == period.value %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></form>
+  <a class="btn" href="{% url 'labs:reports_pdf' %}?period={{ kind }}&amp;{{ kind }}={{ period.value }}">Download PDF</a>
+  <span class="help">Emailed to Dynamic APAC automatically{% if kind == 'week' %} every Monday{% else %} on the 1st of each month{% endif %}.</span>
+</div>
+
+<div class="mr-kpis">
+  {% include "quality/_kpi.html" with label="Samples received" now=total.received before=total.prev_received noun=period.noun %}
+  {% include "quality/_kpi.html" with label="Certificates issued" now=total.certificates before=total.prev_certificates noun=period.noun %}
+  {% include "quality/_kpi.html" with label="Results entered" now=total.results before=None noun=period.noun %}
+  {% include "quality/_kpi.html" with label="Sign-ins" now=total.signins before=total.prev_signins noun=period.noun %}
+  {% include "quality/_kpi.html" with label="Active users" now=total.active_users before=total.prev_active_users noun=period.noun %}
+  {% include "quality/_kpi.html" with label="Blocked sign-ins" now=total.blocked before=total.prev_blocked lower_better=1 noun=period.noun %}
+</div>
+
+<div class="card">
+  <p class="section-title">Needs attention</p>
+  {% if attention %}<ul class="rp-attn">{% for a in attention %}<li>{{ a }}</li>{% endfor %}</ul>{% else %}<p class="empty">Nothing needs attention.</p>{% endif %}
+</div>
+
+<div class="card">
+  <p class="section-title">Workload</p>
+  <table class="compact rp-table">
+    <thead><tr><th scope="col">Lab</th><th scope="col" class="num">Samples</th><th scope="col" class="num">Results</th><th scope="col" class="num">Out of spec.</th><th scope="col" class="num">Certificates</th><th scope="col" class="num">Open tests</th><th scope="col" class="num">Overdue</th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td><a href="{% url 'labs:detail' r.lab.pk %}"><strong>{{ r.lab.name }}</strong></a><span class="muted-s">{{ r.lab.code }}</span></td>
+      <td class="num">{{ r.cur.received }}<span class="muted-s">was {{ r.prev.received }}</span></td>
+      <td class="num">{{ r.cur.results }}</td>
+      <td class="num">{{ r.cur.out_of_spec }}{% if r.oos_rate is not None %}<span class="muted-s">{{ r.oos_rate }}%</span>{% endif %}</td>
+      <td class="num">{{ r.cur.certificates }}<span class="muted-s">was {{ r.prev.certificates }}</span></td>
+      <td class="num">{{ r.health.open_tests }}</td>
+      <td class="num">{% if r.health.overdue_tests %}<span class="rp-flag">{{ r.health.overdue_tests }}</span>{% else %}0{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="7"><p class="empty">No active labs.</p></td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <p class="section-title">Quality health (today)</p>
+    <table class="compact rp-table">
+      <thead><tr><th scope="col">Lab</th><th scope="col" class="num">QC out</th><th scope="col" class="num">Open problems</th><th scope="col" class="num">Calibration overdue</th><th scope="col" class="num">Expired stock</th></tr></thead>
+      <tbody>{% for r in rows %}<tr><td>{{ r.lab.name }}</td>
+        <td class="num">{% if r.health.qc_out %}<span class="rp-flag">{{ r.health.qc_out }}</span>{% else %}0{% endif %}</td>
+        <td class="num">{{ r.health.nc_open }}</td>
+        <td class="num">{% if r.health.cal_overdue %}<span class="rp-flag">{{ r.health.cal_overdue }}</span>{% else %}0{% endif %}</td>
+        <td class="num">{% if r.health.stock_expired %}<span class="rp-flag amber">{{ r.health.stock_expired }}</span>{% else %}0{% endif %}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <div class="card">
+    <p class="section-title">Usage</p>
+    <table class="compact rp-table">
+      <thead><tr><th scope="col">Lab</th><th scope="col" class="num">Sign-ins</th><th scope="col" class="num">Active users</th><th scope="col" class="num">New PC requests</th></tr></thead>
+      <tbody>{% for r in rows %}<tr><td>{{ r.lab.name }}{% if r.quiet %} <span class="rp-flag amber">no sign-ins</span>{% endif %}</td>
+        <td class="num">{{ r.access.signins }}<span class="muted-s">was {{ r.access_prev.signins }}</span></td>
+        <td class="num">{{ r.access.active_users }}<span class="muted-s">was {{ r.access_prev.active_users }}</span></td>
+        <td class="num">{{ r.access.new_pcs }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <p class="section-title">Licence and access</p>
+  <table class="compact rp-table">
+    <thead><tr><th scope="col">Lab</th><th scope="col" class="num">Logins</th><th scope="col" class="num">Approved PCs</th><th scope="col" class="num">Waiting</th><th scope="col" class="num">Blocked</th><th scope="col" class="num">Wrong password</th><th scope="col">Location check</th><th scope="col">Licence ends</th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td>{{ r.lab.name }}</td>
+      <td class="num">{{ r.logins }} / {{ r.lab.max_logins }}</td>
+      <td class="num">{{ r.pcs }}<span class="muted-s">{{ r.lab.devices_per_login }} per login</span></td>
+      <td class="num">{% if r.pending_pcs %}<span class="rp-flag amber">{{ r.pending_pcs }}</span>{% else %}0{% endif %}</td>
+      <td class="num">{% if r.access.blocked %}<span class="rp-flag amber">{{ r.access.blocked }}</span>{% else %}0{% endif %}</td>
+      <td class="num">{{ r.access.failed }}</td>
+      <td>{% if r.limits %}<span class="rp-flag">Relaxed</span> {{ r.limits|join:", " }}{% else %}{{ r.lab.get_location_lock_display }}{% endif %}</td>
+      <td>{% if r.expires %}{% if r.expiring %}<span class="rp-flag amber">{{ r.expires|date:"j M Y" }}</span>{% else %}{{ r.expires|date:"j M Y" }}{% endif %}{% else %}<span class="muted">no end date</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+</div>
+<p class="help">Generated {{ generated_at|date:"j M Y, H:i" }}. "Today" columns show the position now, not at the end of the {{ period.noun }}.</p>
+{% endblock %}

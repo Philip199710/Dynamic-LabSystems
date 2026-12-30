@@ -1,0 +1,40 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>{{ period.title }} · All labs</title>
+{% include "reports/_period_pdf_head.html" %}
+</head><body>
+<div id="doc-header"><table class="rh"><tr><td><b>Dynamic LabSystems</b> &middot; All labs &middot; {{ period.title }}</td><td class="r">{{ period.label }} &middot; Page <pdf:pagenumber> of <pdf:pagecount></td></tr></table><div class="rh-rule"></div></div>
+<div id="doc-footer"><div class="ft-rule"></div><table class="ft"><tr><td>Generated {{ generated_at|date:"j M Y, H:i" }}{% if period.in_progress %} &middot; {{ period.noun }} still in progress{% endif %}</td><td class="r">Dynamic APAC Company Limited &middot; Confidential, internal use only</td></tr></table></div>
+
+<table class="band"><tr>
+  <td class="logo"><img src="{{ dls_mark_uri }}"></td>
+  <td><div class="b-kind">Dynamic APAC admin &middot; {% if period.kind == 'week' %}weekly{% else %}monthly{% endif %} report</div>
+      <div class="b-title">All customer labs</div>
+      <div class="b-sub">{{ period.label }} &middot; {{ rows|length }} active lab{{ rows|length|pluralize }} &middot; compared with the {{ period.noun }} before</div></td>
+</tr></table>
+<div class="b-red"></div>
+
+<div class="sec">1 &nbsp;Needs attention</div>
+{% if attention %}<div class="attn">{% for a in attention %}&bull; {{ a }}<br>{% endfor %}</div>{% else %}<div class="attn">Nothing needs attention.</div>{% endif %}
+
+<div class="sec">2 &nbsp;Workload</div>
+<table class="t"><tr><th>Lab</th><th class="n">Samples</th><th class="n">Results</th><th class="n">Out of spec.</th><th class="n">Certificates</th><th class="n">Open tests</th><th class="n">Overdue</th></tr>
+{% for r in rows %}<tr{% if forloop.counter|divisibleby:2 %} class="alt"{% endif %}><td><b>{{ r.lab.name }}</b><br>{{ r.lab.code }}</td><td class="n">{{ r.cur.received }}<br><span style="color:#98a2b3;">was {{ r.prev.received }}</span></td><td class="n">{{ r.cur.results }}</td><td class="n">{{ r.cur.out_of_spec }}{% if r.oos_rate is not None %} ({{ r.oos_rate }}%){% endif %}</td><td class="n">{{ r.cur.certificates }}<br><span style="color:#98a2b3;">was {{ r.prev.certificates }}</span></td><td class="n">{{ r.health.open_tests }}</td><td class="n">{% if r.health.overdue_tests %}<span class="bad">{{ r.health.overdue_tests }}</span>{% else %}0{% endif %}</td></tr>{% endfor %}
+<tr class="tot"><td>All labs</td><td class="n">{{ total.received }}</td><td class="n">{{ total.results }}</td><td class="n">{{ total.out_of_spec }}{% if total.oos_rate is not None %} ({{ total.oos_rate }}%){% endif %}</td><td class="n">{{ total.certificates }}</td><td class="n">{{ total.open_tests }}</td><td class="n">{{ total.overdue_tests }}</td></tr>
+</table>
+
+<div class="sec">3 &nbsp;Quality health (today)</div>
+<table class="t"><tr><th>Lab</th><th class="n">QC out of control</th><th class="n">Open problems</th><th class="n">Calibration overdue</th><th class="n">Expired stock</th></tr>
+{% for r in rows %}<tr{% if forloop.counter|divisibleby:2 %} class="alt"{% endif %}><td>{{ r.lab.name }}</td><td class="n">{% if r.health.qc_out %}<span class="bad">{{ r.health.qc_out }}</span>{% else %}0{% endif %}</td><td class="n">{{ r.health.nc_open }}</td><td class="n">{% if r.health.cal_overdue %}<span class="bad">{{ r.health.cal_overdue }}</span>{% else %}0{% endif %}</td><td class="n">{% if r.health.stock_expired %}<span class="warn">{{ r.health.stock_expired }}</span>{% else %}0{% endif %}</td></tr>{% endfor %}
+</table>
+
+<div class="sec">4 &nbsp;Licence and access</div>
+<table class="t"><tr><th>Lab</th><th class="n">Logins</th><th class="n">Approved PCs</th><th class="n">Waiting</th><th class="n">Blocked</th><th class="n">Wrong password</th><th>Limits</th><th>Licence ends</th></tr>
+{% for r in rows %}<tr{% if forloop.counter|divisibleby:2 %} class="alt"{% endif %}><td>{{ r.lab.name }}</td><td class="n">{{ r.logins }} / {{ r.lab.max_logins }}</td><td class="n">{{ r.pcs }}</td><td class="n">{% if r.pending_pcs %}<span class="warn">{{ r.pending_pcs }}</span>{% else %}0{% endif %}</td><td class="n">{% if r.access.blocked %}<span class="warn">{{ r.access.blocked }}</span>{% else %}0{% endif %}</td><td class="n">{{ r.access.failed }}</td><td>{% if r.limits %}<span class="bad">Relaxed: {{ r.limits|join:", " }}</span>{% else %}{{ r.lab.get_location_lock_display|truncatechars:34 }}{% endif %}</td><td>{% if r.expires %}<span class="{% if r.expiring %}warn{% endif %}">{{ r.expires|date:"j M Y" }}</span>{% else %}no end date{% endif %}</td></tr>{% endfor %}
+</table>
+
+<div class="sec">5 &nbsp;Usage</div>
+<table class="t"><tr><th>Lab</th><th class="n">Sign-ins</th><th class="n">{{ period.noun|capfirst }} before</th><th class="n">Active users</th><th class="n">{{ period.noun|capfirst }} before</th><th class="n">New PC requests</th></tr>
+{% for r in rows %}<tr{% if forloop.counter|divisibleby:2 %} class="alt"{% endif %}><td>{{ r.lab.name }}{% if r.quiet %} <span class="warn">(no sign-ins)</span>{% endif %}</td><td class="n">{{ r.access.signins }}</td><td class="n">{{ r.access_prev.signins }}</td><td class="n">{{ r.access.active_users }}</td><td class="n">{{ r.access_prev.active_users }}</td><td class="n">{{ r.access.new_pcs }}</td></tr>{% endfor %}
+<tr class="tot"><td>All labs</td><td class="n">{{ total.signins }}</td><td class="n">{{ total.prev_signins }}</td><td class="n">{{ total.active_users }}</td><td class="n">{{ total.prev_active_users }}</td><td class="n">{{ total.new_pcs }}</td></tr>
+</table>
+</body></html>

@@ -10,6 +10,10 @@
   <div class="page-actions">
     {% if record.is_issued %}
       <a href="{% url 'catalog:calibration_pdf' record.pk %}" class="btn" target="_blank" rel="noopener">Download certificate</a>
+      {% if is_admin %}
+      {% if record.kind == "IN_HOUSE" %}<a href="{% url 'catalog:calibration_edit' record.pk %}" class="btn secondary">Amend</a>{% endif %}
+      <a href="{% url 'catalog:calibration_delete' record.pk %}" class="btn secondary btn-danger-text">Delete</a>
+      {% endif %}
     {% elif record.kind == "IN_HOUSE" %}
       {% if can_issue %}
       <form method="post" action="{% url 'catalog:calibration_issue' record.pk %}" onsubmit="return confirm('Issue calibration certificate for {{ instrument.name }}? It gets a permanent number and can no longer be changed.');">
@@ -18,6 +22,7 @@
       {% endif %}
       {% if can_edit %}<a href="{% url 'catalog:calibration_edit' record.pk %}" class="btn {% if can_issue %}secondary{% endif %}">Edit</a>{% endif %}
       <a href="{% url 'catalog:calibration_pdf' record.pk %}" class="btn secondary" target="_blank" rel="noopener">Preview draft (PDF)</a>
+      {% if can_edit %}<a href="{% url 'catalog:calibration_delete' record.pk %}" class="btn secondary btn-danger-text">Delete draft</a>{% endif %}
     {% endif %}
   </div>
 </div>
@@ -46,6 +51,7 @@
       {% if record.certificate_reference %}<tr><th scope="row">Outside certificate no.</th><td class="mono">{{ record.certificate_reference }}</td></tr>{% endif %}
       <tr><th scope="row">Calibrated by</th><td>{% if record.performed_by %}{{ record.performed_by.get_full_name|default:record.performed_by.get_username }}{% else %}<span class="muted">Set when the readings are entered</span>{% endif %}</td></tr>
       {% if record.is_issued %}<tr><th scope="row">Issued</th><td>{{ record.issued_at|date:"j M Y, H:i" }} by {{ record.issued_by.get_full_name|default:record.issued_by.get_username|default:"—" }}</td></tr>{% endif %}
+      {% if record.revision %}<tr><th scope="row">Amended</th><td>Revision {{ record.revision }}, {{ record.amended_at|date:"j M Y, H:i" }} by {{ record.amended_by.get_full_name|default:record.amended_by.get_username|default:"—" }}<br><span class="muted">{{ record.amendment_reason }}</span></td></tr>{% endif %}
       {% if record.notes %}<tr><th scope="row">Remarks</th><td>{{ record.notes|linebreaksbr }}</td></tr>{% endif %}
     </table>
   </div>
@@ -70,4 +76,13 @@
     {% endif %}
   </div>
 </div>
+{% if history and is_admin %}
+<div class="card">
+  <div class="section-title">Certificate history</div>
+  <table class="compact">
+    <thead><tr><th scope="col">When</th><th scope="col">Change</th><th scope="col">By</th><th scope="col">Reason</th></tr></thead>
+    <tbody>{% for h in history %}<tr><td class="muted">{{ h.at|date:"j M Y, H:i" }}</td><td>{{ h.get_action_display }}{% if h.action == "AMENDED" %} to revision {{ h.revision }}{% endif %}</td><td>{{ h.by.get_full_name|default:h.by.get_username|default:"—" }}</td><td>{{ h.reason }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
 {% endblock %}

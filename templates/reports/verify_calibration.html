@@ -12,9 +12,15 @@
   <main class="login-wrap">
     <div class="login-card vf-card">
       <div class="login-logo">{% include "partials/lab_logo.html" with size="lg" %}</div>
+      {% if withdrawn %}
+      <p class="vf-status vf-no"><span aria-hidden="true">&#10005;</span> Certificate withdrawn</p>
+      <h1>{{ number }}</h1>
+      <p class="help vf-lead"><strong>{{ lab_name }}</strong> withdrew this calibration certificate on {{ withdrawn.at|date:"j F Y" }}. It is no longer valid and must not be relied on. Contact the laboratory for a current certificate.</p>
+      {% if withdrawn.instrument_name %}<table class="compact vf-kv"><tr><th scope="row">Instrument</th><td>{{ withdrawn.instrument_name }}</td></tr></table>{% endif %}
+      {% else %}
       <p class="vf-status vf-ok"><span aria-hidden="true">&#10003;</span> Genuine calibration certificate</p>
-      <h1>{{ record.certificate_number }}</h1>
-      <p class="help vf-lead">Issued by <strong>{{ lab_name }}</strong> on {{ record.issued_at|date:"j F Y" }}. The details below are the laboratory's own record. If your copy differs in any way, contact the laboratory.</p>
+      <h1>{{ record.certificate_number }}{% if record.revision %} <span class="muted">Rev {{ record.revision }}</span>{% endif %}</h1>
+      <p class="help vf-lead">Issued by <strong>{{ lab_name }}</strong> on {{ record.issued_at|date:"j F Y" }}{% if record.revision %}, amended {{ record.amended_at|date:"j F Y" }} (revision {{ record.revision }}). Only a copy marked Rev {{ record.revision }} is current{% endif %}. The details below are the laboratory's own record. If your copy differs in any way, contact the laboratory.</p>
       <table class="compact vf-kv">
         <tr><th scope="row">Instrument</th><td>{{ instrument.name }}</td></tr>
         <tr><th scope="row">Serial no.</th><td class="mono">{{ instrument.serial_number|default:"not recorded" }}</td></tr>
@@ -27,6 +33,7 @@
         <thead><tr><th scope="col">Checked</th><th scope="col">Result</th></tr></thead>
         <tbody>{% for p in points %}<tr><td>{{ p.quantity }}</td><td>{% if p.passed == True %}<span class="vf-good">Pass</span>{% elif p.passed == False %}<span class="vf-bad">Fail</span>{% else %}Recorded{% endif %}</td></tr>{% endfor %}</tbody>
       </table>
+      {% endif %}
     </div>
   </main>
 </body>

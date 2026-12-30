@@ -305,6 +305,14 @@ def _verify_calibration(request, number, token):
         record = (CalibrationRecord.objects.select_related("instrument", "instrument__lab", "issued_by")
                   .filter(certificate_number=number).first())
     if record is None:
+        from catalog.models import CalibrationCertificateLog
+
+        gone = (CalibrationCertificateLog.objects.filter(certificate_number=number, action=CalibrationCertificateLog.DELETED)
+                .select_related("lab").first() if is_valid(number, token) else None)
+        if gone:
+            return render(request, "reports/verify_calibration.html", {
+                "withdrawn": gone, "number": number, "lab": gone.lab,
+                "lab_name": gone.lab.name if gone.lab else settings.SITE_NAME})
         return render(request, "reports/verify.html", {"valid": False, "number": number}, status=404)
     lab = record.instrument.lab
     who = (record.issued_by.get_full_name() or record.issued_by.get_username()) if record.issued_by else ""

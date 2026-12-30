@@ -55,7 +55,7 @@
 <table class="rh">
   <tr>
     <td><b>{{ lab_name }}</b> &middot; Calibration certificate &middot; <span class="ft-doc">{{ form_ref }}</span></td>
-    <td class="r">{% if record.is_issued %}<b>{{ record.certificate_number }}</b>{% else %}<b style="color:#c42b22;">DRAFT</b>{% endif %} &middot; Page <pdf:pagenumber> of <pdf:pagecount></td>
+    <td class="r">{% if record.is_issued %}<b>{{ record.certificate_number }}{% if record.revision %} Rev {{ record.revision }}{% endif %}</b>{% else %}<b style="color:#c42b22;">DRAFT</b>{% endif %} &middot; Page <pdf:pagenumber> of <pdf:pagecount></td>
   </tr>
 </table>
 <div class="rh-rule"></div>
@@ -81,7 +81,7 @@
   <div class="p-title">CALIBRATION<br>CERTIFICATE</div>
   <div class="p-red"></div>
   {% if not record.is_issued %}<div class="p-draft">DRAFT &mdash; NOT ISSUED</div>{% endif %}
-  <div class="p-k">Certificate no.</div><div class="p-v mono">{% if record.is_issued %}{{ record.certificate_number }}{% else %}Draft{% endif %}</div>
+  <div class="p-k">Certificate no.</div><div class="p-v mono">{% if record.is_issued %}{{ record.certificate_number }}{% if record.revision %} Rev {{ record.revision }}{% endif %}{% else %}Draft{% endif %}</div>
   <div class="p-k">Result</div><div class="p-big {% if record.outcome == True %}p-ok{% elif record.outcome == False %}p-bad{% else %}p-na{% endif %}">{% if record.awaiting_readings %}PENDING{% elif record.outcome == True %}PASS{% elif record.outcome == False %}FAIL{% else %}RECORDED{% endif %}</div>
   <div class="p-k">Date of calibration</div><div class="p-v">{{ record.performed_at|date:"j M Y" }}</div>
   <div class="p-k">Next calibration due</div><div class="p-v">{{ record.next_due_date|date:"j M Y"|default:"Not set" }}</div>
@@ -139,6 +139,7 @@
     <li><b>Decision rule:</b> a check passes when the measured error is within the stated tolerance (simple acceptance; the uncertainty of measurement is not taken into account).</li>
     <li>The measured values for each check are kept in the laboratory's calibration record and are available on request.</li>
     {% if record.notes %}<li><b>Remarks:</b> {{ record.notes|linebreaksbr }}</li>{% endif %}
+    {% if record.revision %}<li><b>Amendment:</b> revision {{ record.revision }}, amended {{ record.amended_at|date:"j F Y" }}: {{ record.amendment_reason }}. This revision replaces all earlier copies of the certificate.</li>{% endif %}
     {% if record.is_issued %}<li>Issued electronically{% if issuer %} by {{ issuer }}{% endif %} on {{ record.issued_at|date:"j F Y" }}; valid without a signature. Its authenticity can be checked with the QR code.</li>
     {% else %}<li><b>Draft for internal review only. This document is not a calibration certificate.</b></li>{% endif %}
   </ol>

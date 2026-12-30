@@ -933,3 +933,21 @@ a.tr-chip:hover { outline: 2px solid #3d7bff; outline-offset: 1px; }
 }
 .tdv { display: contents; }
 @media (max-width: 640px) { table.stack .tdv { display: block; } }
+/* Weekly / monthly report switch */
+.rp-switch { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; margin: 0 0 1rem; }
+.rp-switch a { padding: .4rem .95rem; border: 1px solid var(--border); border-radius: 999px; font-weight: 600; font-size: .88rem; color: var(--ink); text-decoration: none; background: var(--card); }
+.rp-switch a.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+.rp-switch .help { margin: 0 0 0 .5rem; }
+.rp-pick { display: inline-flex; }
+.rp-pick select { width: auto; min-width: 12rem; }
+.rp-table td.num, .rp-table th.num { text-align: right; white-space: nowrap; }
+.rp-table .muted-s { display: block; font-size: .76rem; color: var(--muted); font-weight: 500; }
+.rp-flag { display: inline-block; font-size: .72rem; font-weight: 700; padding: .1rem .45rem; border-radius: 6px; background: #fdecea; color: #b42318; margin: .1rem .2rem 0 0; }
+.rp-flag.amber { background: #fdf1d9; color: #9a6a00; }
+.rp-attn { margin: 0; padding-left: 1.1rem; }
+.rp-attn li { margin: .25rem 0; }
+/* Destructive actions */
+body .btn.btn-danger, body a.btn.btn-danger { background: #b42318; border-color: #b42318; color: #fff; }
+body .btn.btn-danger:hover, body a.btn.btn-danger:hover { background: #912018; border-color: #912018; color: #fff; }
+body .btn.secondary.btn-danger-text, body a.btn.secondary.btn-danger-text { color: #b42318; }
+body .btn.secondary.btn-danger-text:hover, body a.btn.secondary.btn-danger-text:hover { border-color: #b42318; color: #912018; }

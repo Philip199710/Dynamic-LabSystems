@@ -252,3 +252,33 @@ def allow_event_location(request, pk):
                               f"{event.username} can sign in again.")
     nxt = request.POST.get("next") or ""
     return redirect(nxt if nxt.startswith("/dynamic/") else "labs:detail", **({} if nxt.startswith("/dynamic/") else {"pk": event.lab_id}))
+
+
+@dynamic_admin_required
+def period_report(request):
+    """Weekly or monthly report across every customer lab (?period=week|month)."""
+    from quality import periodic
+
+    kind = periodic.WEEK if request.GET.get("period") == periodic.WEEK else periodic.MONTH
+    value = request.GET.get(kind)
+    b = periodic.bounds(kind, value) if value or kind == periodic.MONTH else periodic.previous_complete(kind)
+    ctx = periodic.admin_report(b)
+    ctx.update({"choices": periodic.choices(kind), "kind": kind})
+    return render(request, "labs/period_report.html", ctx)
+
+
+@dynamic_admin_required
+def period_report_pdf(request):
+    from django.http import HttpResponse
+
+    from quality import periodic
+
+    kind = periodic.WEEK if request.GET.get("period") == periodic.WEEK else periodic.MONTH
+    b = periodic.bounds(kind, request.GET.get(kind))
+    data = periodic.admin_pdf(b)
+    if not data:
+        messages.error(request, "The PDF could not be made. Please try again.")
+        return redirect("labs:reports")
+    resp = HttpResponse(data, content_type="application/pdf")
+    resp["Content-Disposition"] = f'attachment; filename="{periodic._filename("all-labs", b)}"'
+    return resp

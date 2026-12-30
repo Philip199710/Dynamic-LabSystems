@@ -1,0 +1,53 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>{{ period.title }} · {{ lab_name }}</title>
+{% include "reports/_period_pdf_head.html" %}
+</head><body>
+<div id="doc-header"><table class="rh"><tr><td><b>{{ lab_name }}</b> &middot; {{ period.title }}</td><td class="r">{{ period.label }} &middot; Page <pdf:pagenumber> of <pdf:pagecount></td></tr></table><div class="rh-rule"></div></div>
+<div id="doc-footer"><div class="ft-rule"></div><table class="ft"><tr><td>Generated {{ generated_at|date:"j M Y, H:i" }} by Dynamic LabSystems{% if period.in_progress %} &middot; {{ period.noun }} still in progress{% endif %}</td><td class="r">Internal management report &middot; not a certificate of analysis</td></tr></table></div>
+
+<table class="band"><tr>
+  <td class="logo"><img src="{{ logo_data_uri }}"></td>
+  <td><div class="b-kind">{% if period.kind == 'week' %}Weekly{% else %}Monthly{% endif %} laboratory report</div>
+      <div class="b-title">{{ lab_name }}</div>
+      <div class="b-sub">{{ period.label }} &middot; compared with the {{ period.noun }} before</div></td>
+</tr></table>
+<div class="b-red"></div>
+
+<div class="sec">1 &nbsp;At a glance</div>
+<table class="kpi"><tr>
+{% for label, now, before, lower in kpis %}
+  <td><div class="k-l">{{ label }}</div><div class="k-v">{% if now is None %}&mdash;{% else %}{{ now|floatformat:"-1" }}{% endif %}</div>
+  <div class="k-s">{% if before is None or now is None %}no comparison{% elif now == before %}same as last {{ period.noun }}{% elif now > before %}<span class="{% if lower %}down{% else %}up{% endif %}">up from {{ before|floatformat:"-1" }}</span>{% else %}<span class="{% if lower %}up{% else %}down{% endif %}">down from {{ before|floatformat:"-1" }}</span>{% endif %}</div></td>
+{% endfor %}
+</tr></table>
+
+<div class="sec">2 &nbsp;Testing</div>
+<table class="t"><tr><th>Test</th><th class="n">Results</th><th class="n">Out of spec.</th></tr>
+{% for t in cur.top_tests %}<tr{% if forloop.counter|divisibleby:2 %} class="alt"{% endif %}><td>{{ t.name }}</td><td class="n">{{ t.n }}</td><td class="n">{% if t.out %}<span class="bad">{{ t.out }}</span>{% else %}0{% endif %}</td></tr>
+{% empty %}<tr><td colspan="3">No results entered this {{ period.noun }}.</td></tr>{% endfor %}
+</table>
+<table class="t" style="margin-top:8px;"><tr><th>Product</th><th class="n">Samples received</th></tr>
+{% for f in cur.by_fuel %}<tr{% if forloop.counter|divisibleby:2 %} class="alt"{% endif %}><td>{{ f.fuel_type__name }}</td><td class="n">{{ f.n }}</td></tr>
+{% empty %}<tr><td colspan="2">No samples received this {{ period.noun }}.</td></tr>{% endfor %}
+</table>
+
+<div class="sec">3 &nbsp;Quality and equipment</div>
+<table class="t">
+<tr><th>Item</th><th class="n">This {{ period.noun }}</th><th class="n">Today</th></tr>
+<tr><td>QC runs (out of control / warning)</td><td class="n">{{ cur.qc_runs }} ({{ cur.qc_out }} / {{ cur.qc_warn }})</td><td class="n">{% if health.qc_out %}<span class="bad">{{ health.qc_out }} out of control</span>{% else %}in control{% endif %}</td></tr>
+<tr class="alt"><td>Problems raised / closed (complaints)</td><td class="n">{{ cur.nc_raised }} / {{ cur.nc_closed }} ({{ cur.complaints }})</td><td class="n">{% if health.nc_open %}<span class="warn">{{ health.nc_open }} open</span>{% else %}none open{% endif %}</td></tr>
+<tr><td>Instruments calibrated / maintenance jobs</td><td class="n">{{ cur.calibrations }} / {{ cur.maintenance }}</td><td class="n">{% if health.cal_overdue %}<span class="bad">{{ health.cal_overdue }} calibration overdue</span>{% else %}none overdue{% endif %}</td></tr>
+<tr class="alt"><td>Stock</td><td class="n">&mdash;</td><td class="n">{% if health.stock_expired %}<span class="warn">{{ health.stock_expired }} expired</span>{% else %}none expired{% endif %}</td></tr>
+<tr><td>Open tests (overdue)</td><td class="n">&mdash;</td><td class="n">{{ health.open_tests }}{% if health.overdue_tests %} (<span class="bad">{{ health.overdue_tests }} overdue</span>){% endif %}</td></tr>
+</table>
+
+<div class="sec">4 &nbsp;Team activity</div>
+<table class="t">
+<tr><th>Item</th><th class="n">This {{ period.noun }}</th><th class="n">{{ period.noun|capfirst }} before</th></tr>
+<tr><td>Successful sign-ins</td><td class="n">{{ access.signins }}</td><td class="n">{{ access_prev.signins }}</td></tr>
+<tr class="alt"><td>Different users signed in</td><td class="n">{{ access.active_users }}</td><td class="n">{{ access_prev.active_users }}</td></tr>
+<tr><td>Blocked sign-ins</td><td class="n">{{ access.blocked }}</td><td class="n">{{ access_prev.blocked }}</td></tr>
+<tr class="alt"><td>Wrong password</td><td class="n">{{ access.failed }}</td><td class="n">{{ access_prev.failed }}</td></tr>
+</table>
+<p class="note">Turnaround: certificates issued a typical {{ cur.tat_median|default:"&mdash;" }} day{{ cur.tat_median|pluralize }} after the sample arrived; 9 in 10 within {{ cur.tat_p90|default:"&mdash;" }}. Samples disposed this {{ period.noun }}: {{ cur.disposed }}.</p>
+</body></html>

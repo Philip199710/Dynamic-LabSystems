@@ -229,13 +229,21 @@ def calibration_edit(request, pk):
     refused = _addon_refused(request, record.instrument, record)
     if refused:
         return refused
-    if record.is_issued or not (request.user.has_perm("catalog.add_calibrationrecord") or _is_admin(request.user)):
-        messages.error(request, "An issued calibration certificate can't be changed.")
+    admin = _is_admin(request.user)
+    if record.is_issued and not admin:
+        messages.error(request, "An issued calibration certificate can only be changed by a Dynamic APAC administrator.")
         return redirect("catalog:calibration_detail", pk=pk)
-    Points = calibration_point_formset(extra=2)
+    if not (request.user.has_perm("catalog.add_calibrationrecord") or admin):
+        messages.error(request, "Changing a calibration requires Lab Manager or QA access.")
+        return redirect("catalog:calibration_detail", pk=pk)
+    Points = calibration_point_formset(extra=0 if record.is_issued else 2)
+    amend_reason = (request.POST.get("amend_reason") or "").strip()
     if request.method == "POST":
         form = InHouseCalibrationForm(request.POST, instance=record)
         points = Points(request.POST, instance=record, prefix="pt")
+        if record.is_issued and not amend_reason:
+            form.add_error(None, "Give the reason for changing this issued certificate. It is printed on the "
+                                 "amended certificate and kept in the record.")
         if form.is_valid() and points.is_valid():
             form.save()
             saved = points.save(commit=False)
@@ -249,13 +257,46 @@ def calibration_edit(request, pk):
             if record.performed_by_id is None and record.points.exists() and not record.awaiting_readings:
                 record.performed_by = request.user
                 record.save(update_fields=["performed_by"])
-            messages.success(request, "Calibration updated.")
+            if record.is_issued:
+                record.amend(request.user, amend_reason)
+                messages.success(request, f"Certificate {record.certificate_number} amended (revision {record.revision}). "
+                                          "Download it again and send the new copy to anyone who had the old one.")
+            else:
+                messages.success(request, "Calibration updated.")
             return redirect("catalog:calibration_detail", pk=pk)
     else:
         form = InHouseCalibrationForm(instance=record)
         points = Points(instance=record, prefix="pt")
     return render(request, "catalog/calibration_form.html",
-                  {"instrument": record.instrument, "form": form, "points": points, "record": record})
+                  {"instrument": record.instrument, "form": form, "points": points, "record": record,
+                   "amend_reason": amend_reason})
+
+
+@login_required
+def calibration_delete(request, pk):
+    """Delete a calibration. Issued certificates: administrators only, with a reason; the number is kept as withdrawn."""
+    record = _calibration_or_404(request, pk)
+    admin = _is_admin(request.user)
+    allowed = admin if record.is_issued else (admin or request.user.has_perm("catalog.add_calibrationrecord"))
+    if not allowed:
+        messages.error(request, "Only a Dynamic APAC administrator can delete an issued calibration certificate."
+                       if record.is_issued else "Deleting a calibration requires Lab Manager or QA access.")
+        return redirect("catalog:calibration_detail", pk=pk)
+    reason = (request.POST.get("reason") or "").strip()
+    error = ""
+    if request.method == "POST":
+        if record.is_issued and not reason:
+            error = "Give the reason for deleting this certificate."
+        elif record.is_issued and request.POST.get("confirm_number", "").strip().upper() != record.certificate_number:
+            error = f"Type the certificate number {record.certificate_number} to confirm."
+        else:
+            instrument, number = record.instrument, record.certificate_number
+            record.delete_certificate(request.user, reason or "Draft deleted")
+            messages.success(request, f"Certificate {number} deleted. Anyone scanning its QR code is told it was withdrawn."
+                             if number else "Calibration draft deleted.")
+            return redirect("catalog:instrument_detail", pk=instrument.pk)
+    return render(request, "catalog/calibration_delete.html",
+                  {"record": record, "instrument": record.instrument, "reason": reason, "error": error})
 
 
 @login_required
@@ -270,7 +311,18 @@ def calibration_detail(request, pk):
         "failed": sum(1 for p in rows if p.passed is False),
         "can_edit": request.user.has_perm("catalog.add_calibrationrecord") or _is_admin(request.user),
         "can_issue": _is_admin(request.user),
+        "is_admin": _is_admin(request.user),
+        "history": _certificate_history(record),
     })
+
+
+def _certificate_history(record):
+    from .models import CalibrationCertificateLog
+
+    if not record.certificate_number:
+        return []
+    return list(CalibrationCertificateLog.objects.filter(certificate_number=record.certificate_number)
+                .select_related("by"))
 
 
 @login_required

@@ -322,3 +322,92 @@ class CalibrationCertificateProfessionalTests(AdminIssueMixin, Base):
         for text in ("Traceability:", "Decision rule:", "DLS-CAL-F01 Rev 1", "No: results as found", "12 months",
                      "Scan to verify"):
             self.assertIn(text, html)
+
+
+@override_settings(GEOIP_LOOKUP=False)
+class CalibrationAmendDeleteTests(AdminIssueMixin, Base):
+    def setUp(self):
+        super().setUp()
+        self.setup_addon()
+        self.inst = Instrument.objects.create(name="AWD-02 Flash Point Tester", lab=self.lab, serial_number="FP-1",
+                                              instrument_type="Flash point")
+        self.as_user(self.mgr)
+        self.client.post(reverse("catalog:calibration_new", args=[self.inst.pk]), post_data())
+        self.rec = CalibrationRecord.objects.get(instrument=self.inst)
+        self.issue(self.rec)
+        self.rec.refresh_from_db()
+
+    def as_admin(self):
+        self.client.logout()
+        self.client.force_login(self.admin)
+
+    def amend_data(self, **kw):
+        pts = list(self.rec.points.order_by("order", "pk"))
+        data = post_data(**{"pt-TOTAL_FORMS": str(len(pts)), "pt-INITIAL_FORMS": str(len(pts))})
+        for k in [k for k in data if k.startswith("pt-2-")]:
+            del data[k]
+        for i, p in enumerate(pts):
+            data[f"pt-{i}-id"] = str(p.pk)
+        data.update(kw)
+        return data
+
+    def test_lab_staff_cannot_amend_or_delete_issued(self):
+        self.assertEqual(self.client.get(reverse("catalog:calibration_edit", args=[self.rec.pk])).status_code, 302)
+        self.client.post(reverse("catalog:calibration_delete", args=[self.rec.pk]),
+                         {"reason": "x", "confirm_number": self.rec.certificate_number})
+        self.assertTrue(CalibrationRecord.objects.filter(pk=self.rec.pk).exists())
+
+    def test_admin_amends_with_reason_and_revision(self):
+        self.as_admin()
+        no_reason = self.client.post(reverse("catalog:calibration_edit", args=[self.rec.pk]),
+                                     self.amend_data(**{"pt-0-measured_value": "800.1"}))
+        self.assertContains(no_reason, "Give the reason")
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.revision, 0)
+        resp = self.client.post(reverse("catalog:calibration_edit", args=[self.rec.pk]),
+                                self.amend_data(**{"pt-0-measured_value": "800.1", "amend_reason": "Reading mistyped"}))
+        self.assertRedirects(resp, reverse("catalog:calibration_detail", args=[self.rec.pk]), fetch_redirect_response=False)
+        self.rec.refresh_from_db()
+        number = self.rec.certificate_number
+        self.assertEqual((self.rec.revision, self.rec.amendment_reason, self.rec.amended_by), (1, "Reading mistyped", self.admin))
+        self.assertEqual(self.rec.points.order_by("order", "pk").first().measured_value, 800.1)
+        self.assertEqual(self.rec.certificate_number, number)
+        from .models import CalibrationCertificateLog
+        self.assertEqual(CalibrationCertificateLog.objects.get().action, "AMENDED")
+        page = self.client.get(reverse("catalog:calibration_detail", args=[self.rec.pk]))
+        self.assertContains(page, "Revision 1")
+        self.assertContains(page, "Certificate history")
+        from reports.verify import token
+        from django.test import Client
+        v = Client().get(reverse("verify_certificate", args=[number, token(number)]))
+        self.assertContains(v, "Rev 1")
+
+    def test_admin_deletes_issued_with_reason_and_number_is_withdrawn(self):
+        from reports.verify import token
+        from django.test import Client
+        number = self.rec.certificate_number
+        self.as_admin()
+        r = self.client.post(reverse("catalog:calibration_delete", args=[self.rec.pk]), {"reason": "Set points used"})
+        self.assertContains(r, "to confirm")
+        r = self.client.post(reverse("catalog:calibration_delete", args=[self.rec.pk]),
+                             {"reason": "Set points used", "confirm_number": number.lower()})
+        self.assertRedirects(r, reverse("catalog:instrument_detail", args=[self.inst.pk]), fetch_redirect_response=False)
+        self.assertFalse(CalibrationRecord.objects.filter(pk=self.rec.pk).exists())
+        v = Client().get(reverse("verify_certificate", args=[number, token(number)]))
+        self.assertContains(v, "Certificate withdrawn")
+        self.assertContains(v, "AWD-02 Flash Point Tester")
+        # the number is never given out again
+        self.as_user(self.mgr)
+        self.client.post(reverse("catalog:calibration_new", args=[self.inst.pk]), post_data())
+        new = CalibrationRecord.objects.get(instrument=self.inst)
+        self.issue(new)
+        new.refresh_from_db()
+        self.assertNotEqual(new.certificate_number, number)
+        self.assertEqual(int(new.certificate_number[-4:]), int(number[-4:]) + 1)
+
+    def test_lab_staff_can_delete_a_draft(self):
+        self.client.post(reverse("catalog:calibration_new", args=[self.inst.pk]), post_data())
+        draft = CalibrationRecord.objects.filter(instrument=self.inst, certificate_number=None).get()
+        r = self.client.post(reverse("catalog:calibration_delete", args=[draft.pk]))
+        self.assertRedirects(r, reverse("catalog:instrument_detail", args=[self.inst.pk]), fetch_redirect_response=False)
+        self.assertFalse(CalibrationRecord.objects.filter(pk=draft.pk).exists())
